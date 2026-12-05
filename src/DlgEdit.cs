@@ -645,11 +645,13 @@ namespace SubtitleStudio
             _blurWhen = new Combo();
             // ״רק כשיש כתובית״ (0.8.31) הובן כ״ערוץ כתוביות בסרט״ - הכוונה לכתוביות שכותבים כאן.
             // **ב-0.8.32 השורה הזאת נמחקה עם החלפת הנוסח, והתיבה יצאה ריקה** - test-assistant בודק עכשיו את הפריטים
-            _blurWhen.Items.AddRange(new object[] { Lang.T("כל הזמן"), Lang.T("רק בזמן הכתוביות שלי") });
-            _blurWhen.SelectedIndex = _style.BlurOnlyWithCue ? 1 : 0;
+            // ״רק כשיש טקסט בווידאו״ (0.8.52, `VideoText`): מזהים לבד מתי יש טקסט צרוב באזור - החיפוש רץ לפני הצריבה
+            _blurWhen.Items.AddRange(new object[] { Lang.T("כל הזמן"), Lang.T("רק בזמן הכתוביות שלי"), Lang.T("רק כשיש טקסט בווידאו") });
+            _blurWhen.SelectedIndex = _style.BlurOnlyWithText ? 2 : _style.BlurOnlyWithCue ? 1 : 0;
             _blurWhen.SelectedIndexChanged += delegate
             {
                 _style.BlurOnlyWithCue = _blurWhen.SelectedIndex == 1;
+                _style.BlurOnlyWithText = _blurWhen.SelectedIndex == 2;
                 if (!_blurOn.Checked) _blurOn.Checked = true;
                 _preview.Invalidate();
             };
@@ -801,7 +803,8 @@ namespace SubtitleStudio
             g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
             g.DrawImage(frame, r);
             // הטשטוש כמו בסרט (`SubStyle.RenderBlur`, כמו בתצוגה הראשית), ומסגרת מקווקוות סביב האזור - כאן בלבד, לא בסרט
-            if (_style.BlurOn) _style.RenderBlur(g, r, frame);
+            // ״רק כשיש טקסט בווידאו״ - כמו שייצרב: רק כשבאזור של התמונה הזאת יש טקסט
+            if (_style.BlurOn && (!_style.BlurOnlyWithText || VideoText.FrameHasText(frame, _style.BlurArea))) _style.RenderBlur(g, r, frame);
             RectangleF area = _dragging ? DragRect() : new RectangleF(r.X + _style.BlurArea.X * r.Width, r.Y + _style.BlurArea.Y * r.Height,
                 _style.BlurArea.Width * r.Width, _style.BlurArea.Height * r.Height);
             if (_dragging || _style.BlurOn)

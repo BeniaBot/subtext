@@ -2283,3 +2283,7 @@ OGG - קטן מאוד, לא כל נגן פותח	OGG - very small, not every pla
 לשמור את השינויים בפרויקט לפני שמתחילים מחדש?	Save the changes to the project before starting over?
 לשמור את קובץ הכתוביות לפני שמתחילים מחדש?	Save the subtitle file before starting over?
 בלי לשמור	Don't save
+אין וידאו	No video
+לא נקראו פריימים מהקובץ	No frames were read from the file
+מחפש טקסט באזור הטשטוש · {0}	Looking for text in the blur area · {0}
+רק כשיש טקסט בווידאו	Only when there is text in the video

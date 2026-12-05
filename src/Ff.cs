@@ -170,6 +170,10 @@ namespace SubtitleStudio
         public string OutputPath;
         /// <summary>מה לכתוב בסוף במקום ״נשמר: שם · גודל״ של OutputPath - כשנשמרו כמה קבצים.</summary>
         public string SavedNote;
+        /// <summary>**עבודה לפני המנוע** (0.8.52), בחוט של העבודה ובאותו חלון התקדמות - כמו שלב נוסף בהתחלה: מקבלת את העבודה ופונקציית
+        /// התקדמות (0-1, שורת מצב), ומחזירה null או הודעת שגיאה. היום: החיפוש של ״רק כשיש טקסט בווידאו״ לפני הצריבה (`ExportVideoDlg`).
+        /// ״ביטול״ - דרך <see cref="Cancelled"/> ו-<see cref="Proc"/>, כמו בשלבים.</summary>
+        public Func<FfJob, Action<double, string>, string> Before;
 
         public void Cancel()
         {
@@ -538,6 +542,22 @@ namespace SubtitleStudio
             {
                 bool ok = true;
                 string msg = "";
+                // עבודה לפני המנוע - חלק ראשון של הפס, כמו שלב
+                int extra = job.Before != null ? 1 : 0;
+                if (job.Before != null)
+                {
+                    Action<double, string> outer0 = job.OnProgress;
+                    string err;
+                    try
+                    {
+                        err = job.Before(job, delegate (double prog, string status)
+                        {
+                            if (outer0 != null) outer0(Math.Max(0, Math.Min(1, prog)) / (steps.Length + 1), status);
+                        });
+                    }
+                    catch (Exception ex) { err = ex.Message; }
+                    if (err != null && !job.Cancelled) { ok = false; msg = err; job.Log.AppendLine(err); }
+                }
                 for (int step = 0; step < steps.Length && (ok || job.KeepGoing) && !job.Cancelled; step++)
                 {
                     if (job.StepTotalMs != null && job.StepTotalMs.Length > step) job.TotalMs = job.StepTotalMs[step];
@@ -548,7 +568,7 @@ namespace SubtitleStudio
                     if (outer != null)
                         inner = delegate (double prog, string status)
                         {
-                            double all = (stepIndex + Math.Max(0, Math.Min(1, prog))) / stepCount;
+                            double all = (extra + stepIndex + Math.Max(0, Math.Min(1, prog))) / (stepCount + extra);
                             string label = stepCount > 1
                                 ? (job.StepNames != null && job.StepNames.Length > stepIndex
                                     ? job.StepNames[stepIndex] + "  ·  " + status

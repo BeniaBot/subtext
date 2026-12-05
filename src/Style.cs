@@ -38,6 +38,28 @@ namespace SubtitleStudio
         /// <summary>עוצמה באחוזים: 100 = ״סיגמה״ של 3% מגובה התמונה (ב-1080 - ‏32 פיקסלים: טקסט לא נקרא בכלל).</summary>
         public int BlurPct = 60;
         public bool BlurOnlyWithCue = false;
+        /// <summary>**״רק כשיש טקסט בווידאו״** (0.8.52, `VideoText`): הטשטוש נדלק רק כשבאזור יש טקסט צרוב. לא יחד עם `BlurOnlyWithCue`.</summary>
+        public bool BlurOnlyWithText = false;
+        /// <summary>הזמנים שבהם נמצא טקסט (בזמני המקור), לאזור <see cref="BlurTextArea"/> בקובץ <see cref="BlurTextMedia"/>; ‏null - עוד לא חיפשו.
+        /// הרשימה לא משתנה אחרי שנוצרה (מחליפים אותה) - `Clone` חולק אותה.</summary>
+        public List<long[]> BlurTextSpans;
+        public RectangleF BlurTextArea;
+        public string BlurTextMedia;
+
+        /// <summary>יש חיפוש של טקסט שמתאים לאזור ולקובץ.</summary>
+        internal bool BlurTextReady(string media)
+        {
+            return BlurTextSpans != null && BlurTextArea == BlurArea && string.Equals(BlurTextMedia, media, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>האם בזמן <paramref name="ms"/> יש טקסט באזור (לפי החיפוש).</summary>
+        internal bool BlurTextAt(long ms)
+        {
+            List<long[]> s = BlurTextSpans;
+            if (s == null) return false;
+            foreach (long[] r in s) if (ms >= r[0] && ms <= r[1]) return true;
+            return false;
+        }
 
         /// <summary>**אזורי טשטוש וצנזורה לפי זמן** (0.8.34, WORKPLAN 2כט; בנימין: ״לטשטש קטע לפי בחירת אזור וזמן... למטרות צנזורה״).
         /// נוספים על הטשטוש שלמעלה (שמגן על הכתוביות). כמו הוא - שייכים לסרט.</summary>
@@ -90,7 +112,7 @@ namespace SubtitleStudio
         /// <param name="dir">תיקיית הצריבה, ו-<paramref name="prefix"/> לשמות - הרבה אזורים נצרבים שם עם קובצי פקודות (`BlurZone.SlotBoxes`).</param>
         internal string BlurGraph(int w, int h, System.Collections.Generic.List<Cue> cues, long shiftMs, string dir, string prefix)
         {
-            System.Text.StringBuilder sb = new System.Text.StringBuilder(SubtitleBlurGraph(w, h, cues));
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(SubtitleBlurGraph(w, h, cues, shiftMs));
             // **הרבה אזורים - מסכה, לא שרשרת** (0.8.35). שרשרת של split←crop←overlay לכל אזור מאטה את ffmpeg מעריכית: נמדד על clip.mp4
             // (10 שניות): ‏12 אזורים 1.3 שניות, ‏16 - 12.6, ‏24 - לא נגמר (גם באזורים פשוטים). חיפוש פנים מוסיף עשרות. מעל `ChainMax` - לכל
             // מראה ועוצמה: המראה על כל התמונה פעם אחת, מסכה אפורה שבה כל אזור מלבן לבן בזמן שלו (drawbox עם enable - נח מחוץ לזמן),
@@ -117,13 +139,27 @@ namespace SubtitleStudio
         /// <summary>מעל כמה אזורים עוברים למסכה (`BlurZone.MaskGraph`).</summary>
         internal static int ChainMax = 8;
 
-        private string SubtitleBlurGraph(int w, int h, System.Collections.Generic.List<Cue> cues)
+        private string SubtitleBlurGraph(int w, int h, System.Collections.Generic.List<Cue> cues, long shiftMs)
         {
             if (!BlurOn) return "";
             Rectangle px = BlurPixels(w, h);
             if (px.IsEmpty) return "";
             string enable = "";
-            if (BlurOnlyWithCue)
+            // ״רק כשיש טקסט בווידאו״ (0.8.52): הזמנים מהחיפוש (`VideoText.Find`, לפני הצריבה), מוזזים לתחילת הקטע שנצרב. בלי חיפוש
+            // (לא אמור לקרות - הצריבה מחפשת קודם) - כל הזמן: עדיף טשטוש מיותר על טקסט שמסתיר את הכתוביות
+            if (BlurOnlyWithText && BlurTextSpans != null && BlurTextArea == BlurArea)
+            {
+                List<string> e = new List<string>();
+                foreach (long[] r in BlurTextSpans)
+                {
+                    long a = r[0] - shiftMs, b = r[1] - shiftMs;
+                    if (b <= 0) continue;
+                    e.Add(Between(Math.Max(0, a), b));
+                }
+                if (e.Count == 0) return "";
+                enable = ":enable='" + BlurZone.AnyOf(e) + "'";
+            }
+            else if (BlurOnlyWithCue)
             {
                 List<string> e = new List<string>();
                 long a = -1, b = -1;

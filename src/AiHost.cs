@@ -256,7 +256,8 @@ namespace SubtitleStudio
                 .P("blur", "boolean", "טשטוש אזור בסרט - למשל פס כותרת של ערוץ או כתוביות צרובות מתחת לכתוביות")
                 .P("blur_area", "string", "אזור הטשטוש באחוזים מהתמונה: x,y,רוחב,גובה (0,75,100,20 = רצועה בתחתית); מדליק את הטשטוש")
                 .P("blur_strength", "number", "עוצמת הטשטוש, 5-100; מדליק את הטשטוש")
-                .P("blur_only_with_subtitle", "boolean", "לטשטש רק כשיש כתובית על המסך (אחרת כל הזמן)"));
+                .P("blur_only_with_subtitle", "boolean", "לטשטש רק כשיש כתובית על המסך (אחרת כל הזמן)")
+                .P("blur_only_with_text", "boolean", "לטשטש רק כשבאזור יש טקסט שצרוב בווידאו (פס כותרת שמופיע ונעלם) - מזוהה לבד לפני הצריבה"));
 
             t.Add(new AiTool("seek", "מקפיץ את הנגן לזמן מסוים")
                 .Req("seconds", "number", "הזמן בשניות")
@@ -917,7 +918,7 @@ namespace SubtitleStudio
             {
                 System.Drawing.RectangleF a = _style.BlurArea;
                 s += string.Format(CultureInfo.InvariantCulture, ", טשטוש {0}% באזור {1:0},{2:0},{3:0},{4:0} (אחוזים){5}", _style.BlurPct,
-                    a.X * 100, a.Y * 100, a.Width * 100, a.Height * 100, _style.BlurOnlyWithCue ? " רק כשיש כתובית" : "");
+                    a.X * 100, a.Y * 100, a.Width * 100, a.Height * 100, _style.BlurOnlyWithCue ? " רק כשיש כתובית" : _style.BlurOnlyWithText ? " רק כשיש טקסט בווידאו" : "");
             }
             return s;
         }
@@ -968,7 +969,9 @@ namespace SubtitleStudio
                 else { r["error"] = Lang.T("blur_area: ארבעה מספרים באחוזים - x,y,רוחב,גובה"); return r; }
             }
             if (c.Args.ContainsKey("blur_strength")) { _style.BlurPct = (int)Math.Max(5, Math.Min(100, c.Num("blur_strength", _style.BlurPct))); _style.BlurOn = true; }
-            if (c.Args.ContainsKey("blur_only_with_subtitle")) _style.BlurOnlyWithCue = c.Bool("blur_only_with_subtitle", _style.BlurOnlyWithCue);
+            if (c.Args.ContainsKey("blur_only_with_subtitle")) { _style.BlurOnlyWithCue = c.Bool("blur_only_with_subtitle", _style.BlurOnlyWithCue); if (_style.BlurOnlyWithCue) _style.BlurOnlyWithText = false; }
+            // ״רק כשיש טקסט בווידאו״ (0.8.52): הזיהוי רץ לפני הצריבה
+            if (c.Args.ContainsKey("blur_only_with_text")) { _style.BlurOnlyWithText = c.Bool("blur_only_with_text", _style.BlurOnlyWithText); if (_style.BlurOnlyWithText) { _style.BlurOnlyWithCue = false; _style.BlurOn = true; } }
             string font = c.Str("font", "").Trim();
             if (font.Length > 0)
             {

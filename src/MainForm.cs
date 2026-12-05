@@ -2148,7 +2148,7 @@ namespace SubtitleStudio
             _doc.ClearHistory();
             // **הטשטוש ואזורי הצנזורה שייכים לסרט שנסגר** (23.10): עד כאן נשארו אחרי ״פרויקט חדש״ - ו-SRT שנפתח אחר כך בלי סרט
             // ״נשמר״ כפרויקט עם האזורים של הסרט הקודם (`HasZones`). פרויקט שנפתח מחזיר את שלו (`ApplyProject`)
-            if (_style != null) { _style.BlurOn = false; _style.Zones.Clear(); }
+            if (_style != null) { _style.BlurOn = false; _style.Zones.Clear(); _style.BlurTextSpans = null; }
             foreach (Btn b in _needMedia) { b.Enabled = false; b.Invalidate(); }
             SyncAfterDocChange();
             if (_hero != null) { _hero.Recent = Settings.Recent; _hero.Invalidate(); }
@@ -3130,7 +3130,7 @@ namespace SubtitleStudio
                 {
                     _contentContext = "";
                     // גם אזור הטשטוש שייך לסרט (0.8.31): בסרט אחר הפס במקום אחר, או שאין. מפרויקט - חוזר ממנו (OpenProject)
-                    if (!fromProject && _style != null) { _style.BlurOn = false; _style.Zones.Clear(); }     // אזורי הצנזורה - גם הם של הסרט (0.8.34)
+                    if (!fromProject && _style != null) { _style.BlurOn = false; _style.Zones.Clear(); _style.BlurTextSpans = null; }     // אזורי הצנזורה - גם הם של הסרט (0.8.34)
                 }
                 _mediaPath = path;
                 if (!fromProject)

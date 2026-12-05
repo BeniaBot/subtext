@@ -124,6 +124,7 @@ namespace SubtitleStudio
                 Prop(sb, 2, "blurArea", "[" + Num(s.BlurArea.X) + ", " + Num(s.BlurArea.Y) + ", " + Num(s.BlurArea.Width) + ", " + Num(s.BlurArea.Height) + "]", true);
                 Prop(sb, 2, "blurStrength", s.BlurPct.ToString(CultureInfo.InvariantCulture), true);
                 Prop(sb, 2, "blurOnlyWithSubtitle", s.BlurOnlyWithCue ? "true" : "false", true);
+                Prop(sb, 2, "blurOnlyWithText", s.BlurOnlyWithText ? "true" : "false", true);
                 // אזורי צנזורה לפי זמן (0.8.34, 2כט)
                 StringBuilder zs = new StringBuilder("[");
                 for (int i = 0; i < s.Zones.Count; i++)
@@ -333,6 +334,7 @@ namespace SubtitleStudio
                 }
                 s.BlurPct = (int)Clamp(L(st, "blurStrength", s.BlurPct), 5, 100);
                 s.BlurOnlyWithCue = B(st, "blurOnlyWithSubtitle", false);
+                s.BlurOnlyWithText = !s.BlurOnlyWithCue && B(st, "blurOnlyWithText", false);
                 object[] zones = Arr(st, "blurZones");
                 if (zones != null)
                     foreach (object zo in zones)

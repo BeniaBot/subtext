@@ -128,10 +128,13 @@ namespace SubtitleStudio
             string tail = string.IsNullOrEmpty(after) ? "" : "," + after;
             string blur = st != null ? st.BlurGraph(vw, vh, Shifted(cues, shiftMs), shiftMs, dir, Path.GetFileNameWithoutExtension(assName)) : "";
             if (blur.Length == 0) return "-vf \"subtitles=" + assName + tail + "\" ";
-            string vfName = Path.GetFileNameWithoutExtension(assName) + "_vf.txt";
+            string vfName = FilterFile(assName);
             File.WriteAllText(Path.Combine(dir, vfName), blur + "subtitles=" + assName + tail, new UTF8Encoding(false));
             return "-/vf " + vfName + " ";
         }
+
+        /// <summary>השם של קובץ המסננים ליד ה-ASS.</summary>
+        internal static string FilterFile(string assName) { return Path.GetFileNameWithoutExtension(assName) + "_vf.txt"; }
 
         public static string WriteTempSubs(List<Cue> cues, SubFormat fmt, SubStyle st, int vw, int vh, out string dir)
         {
@@ -678,6 +681,37 @@ namespace SubtitleStudio
             return outPath;
         }
 
+        /// <summary>**״רק כשיש טקסט בווידאו״** (0.8.52): לפני הצריבה, באותו חלון - מחפשים מתי יש טקסט באזור (`VideoText.Find`) וכותבים מחדש את
+        /// קובץ המסננים עם הזמנים. מה שכבר נכתב (בלי חיפוש) הוא טשטוש כל הזמן - ואם החיפוש נכשל, נשארים איתו. כל הקובץ - נשמר בעיצוב
+        /// לצריבה הבאה ולתצוגה; קטע - רק הקטע, על עותק.</summary>
+        private Func<FfJob, Action<double, string>, string> TextSearch(List<Cue> cues, long a, long b, string ass, string dir)
+        {
+            SubStyle st = _style;
+            MediaInfo mi = _mi;
+            string after = Down1080 ? Burn.ScaleShort(_mi, 1080) : "";
+            return delegate (FfJob j, Action<double, string> prog)
+            {
+                RectangleF area = st.BlurArea;
+                string err;
+                List<long[]> spans = VideoText.Find(mi.Path, mi, area, a, b > a ? b : -1, prog, j, out err);
+                if (spans == null)
+                {
+                    if (j.Cancelled) return err;
+                    j.Log.AppendLine("text search: " + err);
+                    return null;
+                }
+                SubStyle use = st;
+                if (b > a) use = st.Clone();
+                use.BlurTextSpans = spans;
+                use.BlurTextArea = area;
+                use.BlurTextMedia = mi.Path;
+                // הפקודה כבר מפנה לקובץ המסננים; בלי טקסט בכלל (ובלי אזורים) - בלי טשטוש, רק הכתוביות
+                if (!Burn.VideoFilterArgs(cues, use, mi.Width, mi.Height, a, ass, dir, after).StartsWith("-/vf"))
+                    File.WriteAllText(Path.Combine(dir, Burn.FilterFile(ass)), "subtitles=" + ass + (after.Length == 0 ? "" : "," + after), new UTF8Encoding(false));
+                return null;
+            };
+        }
+
         /// <summary>העבודה עצמה, בלי להריץ אותה. **בשביל בדיקות על קבצים אמיתיים**
         /// (build\real-sweep.ps1): הן קוראות לזה, מריצות ובודקות את הקובץ שיצא -
         /// כלומר את הפקודה שהתוכנה באמת בונה, ולא העתק שלה בתוך הבדיקה.</summary>
@@ -752,6 +786,7 @@ namespace SubtitleStudio
                 job.Args = sb.ToString();
                 job.WorkDir = dir;
                 job.Title = cues.Count == 0 ? Lang.T("צורב את הטשטוש בווידאו") : Lang.T("צורב כתוביות בווידאו");
+                if (_style.BlurOn && _style.BlurOnlyWithText && !_style.BlurTextReady(_mi.Path)) job.Before = TextSearch(cues, a, b, ass, dir);
             }
             else
             {

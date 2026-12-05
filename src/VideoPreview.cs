@@ -53,6 +53,24 @@ namespace SubtitleStudio
             Invalidate();
         }
 
+        // ״רק כשיש טקסט בווידאו״ על הפריים שמוצג - נבדק פעם אחת לכל פריים ואזור
+        private Bitmap _textFrame;
+        private RectangleF _textArea;
+        private bool _textHas;
+
+        /// <summary>האם עכשיו יש טקסט באזור הטשטוש: לפי החיפוש שלפני הצריבה (`SubStyle.BlurTextSpans`, כשהוא לאותו אזור), ואחרת לפי הפריים.</summary>
+        private bool TextHere()
+        {
+            if (Style.BlurTextSpans != null && Style.BlurTextArea == Style.BlurArea && PosMs >= 0) return Style.BlurTextAt(PosMs);
+            if (!ReferenceEquals(_textFrame, _frame) || _textArea != Style.BlurArea)
+            {
+                _textFrame = _frame;
+                _textArea = Style.BlurArea;
+                _textHas = VideoText.FrameHasText(_frame, Style.BlurArea);
+            }
+            return _textHas;
+        }
+
         public RectangleF VideoRect()
         {
             double aw = AspectW, ah = AspectH;
@@ -120,8 +138,10 @@ namespace SubtitleStudio
                 }
             }
 
-            // הטשטוש מתחת לכתובית, כמו בצריבה (0.8.31): ״רק כשיש כתובית״ - רק כשיש כתובית על המסך
-            if (Style != null && Style.BlurOn && _frame != null && (!Style.BlurOnlyWithCue || !string.IsNullOrEmpty(CueText)))
+            // הטשטוש מתחת לכתובית, כמו בצריבה (0.8.31): ״רק כשיש כתובית״ - רק כשיש כתובית על המסך; ״רק כשיש טקסט בווידאו״ (0.8.52) - לפי
+            // החיפוש שלפני הצריבה כשיש, ואחרת לפי הפריים עצמו
+            if (Style != null && Style.BlurOn && _frame != null && (Style.BlurOnlyWithText ? TextHere()
+                : (!Style.BlurOnlyWithCue || !string.IsNullOrEmpty(CueText))))
                 Style.RenderBlur(g, vr, _frame);
             if (Style != null && _frame != null && Style.Zones.Count > 0) Style.RenderZonesWith(g, vr, _frame, PosMs, AlwaysZone);
 

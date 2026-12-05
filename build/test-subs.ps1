@@ -637,12 +637,29 @@ foreach ($bm in @($s15, $b15, $s25, $b25, $b32, $s32, $k15, $k25)) { $bm.Dispose
 # פנים לאורך זמן: אותן פנים שזזות - אזור אחד; פנים אחרות - אזור משלהן; קפיצה חדה בגודל - פנים אחרות
 $hT = TY 'Faces+Hit'; $hits = [Activator]::CreateInstance([Collections.Generic.List`1].MakeGenericType($hT))
 function HitAt([long]$ms, [float]$x, [float]$y, [float]$w, [float]$h) { $ha = New-Object object[] 2; $ha[0] = $ms; $ha[1] = [Drawing.RectangleF]::new($x, $y, $w, $h); [void]$hits.Add([Activator]::CreateInstance($hT, $ha)) }
-for ($k = 0; $k -le 8; $k++) { HitAt (250 * $k) (0.1 + 0.025 * $k) 0.3 0.1 0.15 }
-for ($k = 4; $k -le 8; $k++) { HitAt (250 * $k) 0.7 0.3 0.1 0.15 }
-HitAt 2250 0.3 0.25 0.35 0.5
+# (0.8.52: עשרה מבטים בשנייה, ופנים שנראו פחות משלושה מבטים - נזרקות, כמו ב-MooviMaker)
+for ($k = 0; $k -le 8; $k++) { HitAt (100 * $k) (0.1 + 0.025 * $k) 0.3 0.1 0.15 }
+for ($k = 4; $k -le 8; $k++) { HitAt (100 * $k) 0.7 0.3 0.1 0.15 }
+foreach ($ms in 900, 1000, 1100) { HitAt $ms 0.3 0.25 0.35 0.5 }
+foreach ($ms in 3000, 3100) { HitAt $ms 0.5 0.7 0.05 0.07 }
 $fz = (TY 'Faces').GetMethod('ToZones', $ST).Invoke($null, @($hits, [long]60000))
 $fa = $fz[0]
-Rep 'faces: one moving area per face (padded, a quarter second either side), a jump in size = another face' ($fz.Count -eq 3 -and $fa.Kind -eq 'face' -and $fa.Moving -and $fa.Path.Count -eq 2 -and $fa.FromMs -eq 0 -and $fa.ToMs -eq 2500 -and -not $fz[2].Moving -and $fa.Path[0].Area.Width -gt 0.13) ("{0} areas; first {1}..{2} keys {3} w {4:0.00}" -f $fz.Count, $fa.FromMs, $fa.ToMs, $(if ($fa.Path) { $fa.Path.Count } else { 0 }), $fa.Path[0].Area.Width)
+Rep 'faces: one moving area per face (padded, a quarter second either side), a jump in size = another face, a face seen twice = a mistake' ($fz.Count -eq 3 -and $fa.Kind -eq 'face' -and $fa.Moving -and $fa.Path.Count -eq 2 -and $fa.FromMs -eq 0 -and $fa.ToMs -eq 1150 -and $fz[2].Area.Width -gt 0.4 -and $fa.Path[0].Area.Width -gt 0.13) ("{0} areas; first {1}..{2} keys {3} w {4:0.00}; third w {5:0.00}" -f $fz.Count, $fa.FromMs, $fa.ToMs, $(if ($fa.Path) { $fa.Path.Count } else { 0 }), $fa.Path[0].Area.Width, $fz[2].Area.Width)
+# חיתוך סצנה (0.8.52; תיבה ריקה = חיתוך): לא מקשרים דרכו, ואזור לא נמשך מעבר לו - עד כאן פנים מהסצנה הקודמת טושטשו עוד שליש שנייה מהבאה
+$hits = [Activator]::CreateInstance([Collections.Generic.List`1].MakeGenericType($hT))
+for ($k = 0; $k -le 15; $k++) { HitAt (100 * $k) 0.4 0.3 0.1 0.15 }
+$ca = New-Object object[] 2; $ca[0] = [long]900; $ca[1] = [Drawing.RectangleF]::Empty; [void]$hits.Add([Activator]::CreateInstance($hT, $ca))
+$cz = (TY 'Faces').GetMethod('ToZones', $ST).Invoke($null, @($hits, [long]60000))
+Rep 'faces: a scene cut ends the area there, and the face after it is a new area from one look before the cut' ($cz.Count -eq 2 -and $cz[0].ToMs -eq 900 -and $cz[1].FromMs -eq 800 -and $cz[0].FromMs -eq 0 -and $cz[1].ToMs -eq 1850) (($cz | ForEach-Object { '' + $_.FromMs + '-' + $_.ToMs }) -join ' ')
+# בגד שעובר מול המצלמה = כמה ״חיתוכים״ בחצי שנייה (``שיעור לדוגמה.mp4``, 61 שניות): פנים שנראו בשני המבטים שבין שניים מהם - נשארות
+# (עד כאן נזרקו - פחות משלושה מבטים - ונשארו בלי טשטוש); ופנים שנראו פעם אחת בסצנה ארוכה - עדיין טעות
+$hits = [Activator]::CreateInstance([Collections.Generic.List`1].MakeGenericType($hT))
+for ($k = 0; $k -le 20; $k++) { HitAt (100 * $k) 0.4 0.3 0.1 0.15 }
+HitAt 4000 0.6 0.6 0.05 0.07
+foreach ($c in 900, 1100, 1400, 3000, 5000) { $ca = New-Object object[] 2; $ca[0] = [long]$c; $ca[1] = [Drawing.RectangleF]::Empty; [void]$hits.Add([Activator]::CreateInstance($hT, $ca)) }
+$wz = (TY 'Faces').GetMethod('ToZones', $ST).Invoke($null, @($hits, [long]60000))
+$wTxt = ($wz | ForEach-Object { '' + $_.FromMs + '-' + $_.ToMs }) -join ' '
+Rep 'faces: something passing in front of the camera (three cuts in half a second) - the face stays blurred all along; one look in a long scene is still a mistake' ($wTxt -eq '0-900 800-1100 1000-1400 1300-2350') $wTxt
 # חיפוש פנים חוזר באותו קטע מחליף את הקודם (עד 1.11 - כל פנים פעמיים): בתוך 0-10 שניות יוצא, בולט מהקטע / סומן ביד - נשאר
 $dz = [Activator]::CreateInstance([Collections.Generic.List`1].MakeGenericType($zT))
 foreach ($spec in @(@(1000, 4000, 'face'), @(9800, 10200, 'face'), @(8000, 12000, 'face'), @(2000, 3000, $null))) { $q = Zone 0.1 0.1 0.2 0.2 $spec[0] $spec[1] 0 $false; $q.Kind = $spec[2]; $dz.Add($q) }

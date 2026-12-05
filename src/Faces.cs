@@ -9,30 +9,39 @@ using System.Threading;
 
 namespace SubtitleStudio
 {
-    /// <summary>**פנים בסרט** (0.8.35, WORKPLAN 2כט ה): גלאי הפנים שמובנה בווינדוס (``Windows.Media.FaceAnalysis``, דרך WinRT כמו `WinVoice` -
-    /// **בלי שום הורדה**; בנימין אישר מודל קטן, ובסוף לא היה צריך אחד). נבדק 22.10 על ``clip.mp4``: פנים מלפנים, מהצד וקטנות ברקע, כ-20ms
-    /// לפריים 720p, ובפריים בלי אנשים - כלום. מפספס פנים זעירות בעומק - ולכן ההודעה בסוף אומרת לעבור על הסרט.
-    /// הדרך: ffmpeg מוציא פריימים אפורים (`Fps` לשנייה), הגלאי על כל אחד (`Scan`), ואז קישור לאורך זמן - אותן פנים בפריים הבא
-    /// (חפיפה או מרכז קרוב) - ולכל פנים אזור שזז (`ToZones`: ריפוד לשיער ולסנטר, מסלול מצומצם, עד 10 שניות לאזור).</summary>
+    /// <summary>**פנים בווידאו** (0.8.35; הגלאי הוחלף ב-0.8.52): **YuNet** (`FaceNet` - רשת של 230KB בתוך ה-EXE, רצה בקוד שלנו), כמו
+    /// ״טשטש את כל הפנים״ ב-MooviMaker של ״יוסי מחשבים״. עד 0.8.51 - הגלאי שמובנה בווינדוס (``Windows.Media.FaceAnalysis``); נמדד מול
+    /// MooviMaker 1.3.2 על ``שיעור לדוגמה.mp4`` (5.12): הוא מצא כחצי מהפנים (426 מול 777 ״פנים-רגעים״; בקהל ברקע - 3 מול 13).
+    /// הדרך: ffmpeg מוציא פריימים בצבע (`Fps` לשנייה, הצלע הארוכה 640 - כמו MooviMaker), הגלאי על כל אחד (`Scan`), ואז קישור לאורך
+    /// זמן - אותן פנים בפריים הבא (חפיפה או מרכז קרוב) - ולכל פנים אזור שזז (`ToZones`: ריפוד לשיער ולסנטר, מסלול מצומצם, עד 10 שניות
+    /// לאזור; פנים שנראו פחות מ-`MinLooks` מבטים - נזרקות).</summary>
     internal static class Faces
     {
-        internal const int Fps = 4;
+        /// <summary>מבטים בשנייה - כמו MooviMaker (``every = 0.1``); עד 0.8.51 ארבעה.</summary>
+        internal const int Fps = 10;
+        /// <summary>פנים שנראו פחות מזה - כנראה טעות (כמו MooviMaker), חוץ מחיפוש בקטע של פחות מחצי שנייה, ובסצנה קצרה - חצי מהמבטים שבה.</summary>
+        internal const int MinLooks = 3;
         /// <summary>עד כמה חוטים של גלאי במקביל, וכמה פריימים במנה.</summary>
         internal static int MaxWorkers = 6, Batch = 24;
-        /// <summary>הרוחב שהגלאי רואה (מקטינים אליו סרט רחב יותר).</summary>
-        internal static int ScanWidth = 960;
 
         internal class Hit
         {
             public long Ms;
             public RectangleF Box;
             public Hit(long ms, RectangleF box) { Ms = ms; Box = box; }
+            /// <summary>לא פנים - **חיתוך סצנה** ברגע הזה (תיבה ריקה): ``ToZones`` לא מקשר דרכו, ואזור לא נמשך מעבר לו.</summary>
+            public bool IsCut { get { return Box.Width <= 0; } }
         }
 
-        /// <summary>יש גלאי בווינדוס הזה (ווינדוס 10 ומעלה). בלי WinRT - החריגה נתפסת כאן.</summary>
+        /// <summary>חיתוך = הפרש ממוצע של יותר מזה (0-255) בין רשת של 16x9 ממוצעי בהירות בשני מבטים רצופים. נמדד על ``שיעור לדוגמה.mp4``
+        /// מול ``scdet`` של ffmpeg (5.12): ‏43 החיתוכים - 27.7 ומעלה; תנועה מהירה בלי חיתוך - עד 39 (חמישה רגעים מעל 25). חיתוך מדומה רק
+        /// מפצל אזור לשניים שנוגעים זה בזה; חיתוך שלא נתפס - האזור נמשך לסצנה הבאה, כמו עד 0.8.51.</summary>
+        internal const double CutDiff = 20;
+
+        /// <summary>הרשת בתוך ה-EXE נקראה (תמיד, חוץ מקובץ פגום).</summary>
         public static bool Available
         {
-            get { try { return WinFaces.Supported(); } catch { return false; } }
+            get { return FaceNet.Ready(); }
         }
 
         /// <summary>כל הפנים בקטע, עם הזמן (יחסי לתמונה). <paramref name="progress"/> 0..1; <paramref name="cancel"/> - עצירה (מה שנמצא עד אז חוזר).</summary>
@@ -43,18 +52,19 @@ namespace SubtitleStudio
             if (toMs < 0 || toMs > mi.DurationMs) toMs = mi.DurationMs;
             if (fromMs < 0) fromMs = 0;
             long span = Math.Max(1, toMs - fromMs);
-            // עד 960 רוחב: פנים של 65 פיקסלים ב-1280 עדיין נמצאות (נבדק), ומהר יותר מהמקור
-            int w = Math.Min(ScanWidth, mi.Width) & ~1;
-            int h = (int)Math.Round(w * (double)mi.Height / mi.Width) & ~1;
-            if (w < 64 || h < 64) return hits;
-            // **כמה פריימים במקביל** (1.11): הגלאי לוקח כ-20-35 אלפיות לפריים על ליבה אחת, וזה רוב הזמן - נמדד על clip.mp4: ‏14 שניות לדקה וחצי,
-            // כלומר כ-18 דקות לסרט של שעתיים. גלאי לכל חוט (``ThreadLocal``), מנות של ``Batch`` פריימים, והתוצאות בסדר שלהן
+            // הצלע הארוכה 640 (``FaceNet.Side``) - גם בווידאו קטן יותר (פנים קטנות נמצאות טוב יותר בהגדלה), כמו MooviMaker
+            int side = FaceNet.Side, w, h;
+            if (mi.Width >= mi.Height) { w = side; h = (int)Math.Round(side * (double)mi.Height / mi.Width) & ~1; }
+            else { h = side; w = (int)Math.Round(side * (double)mi.Width / mi.Height) & ~1; }
+            if (w < 32 || h < 32) return hits;
+            // **כמה פריימים במקביל** (1.11): הגלאי הוא רוב הזמן (כ-40 אלפיות לפריים 640x360 על ליבה אחת). גלאי לכל חוט (``ThreadLocal`` -
+            // הוא מחזיק חוצצים), מנות של ``Batch`` פריימים, והתוצאות בסדר שלהן
             int workers = Math.Max(1, Math.Min(MaxWorkers, Environment.ProcessorCount - 1));
-            System.Threading.ThreadLocal<object> dets = new System.Threading.ThreadLocal<object>(delegate { return WinFaces.Create(); });
+            System.Threading.ThreadLocal<FaceNet> dets = new System.Threading.ThreadLocal<FaceNet>(delegate { return new FaceNet(); });
             CultureInfo ic = CultureInfo.InvariantCulture;
             string args = "-hide_banner -nostdin -v quiet " + (fromMs > 0 ? "-ss " + (fromMs / 1000.0).ToString("0.###", ic) + " " : "") +
                 "-i \"" + path + "\" -t " + (span / 1000.0).ToString("0.###", ic) +
-                " -an -sn -vf \"fps=" + Fps + ",scale=" + w + ":" + h + ",format=gray\" -f rawvideo -pix_fmt gray pipe:1";
+                " -an -sn -vf \"fps=" + Fps + ",scale=" + w + ":" + h + ",format=bgr24\" -f rawvideo -pix_fmt bgr24 pipe:1";
             ProcessStartInfo psi = new ProcessStartInfo(Ff.Exe, args);
             psi.UseShellExecute = false; psi.CreateNoWindow = true;
             psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
@@ -69,8 +79,9 @@ namespace SubtitleStudio
                     Stream s = p.StandardOutput.BaseStream;
                     int batch = workers > 1 ? Batch : 1;
                     byte[][] frames = new byte[batch][];
-                    for (int k = 0; k < batch; k++) frames[k] = new byte[w * h];
-                    List<Rectangle>[] found = new List<Rectangle>[batch];
+                    for (int k = 0; k < batch; k++) frames[k] = new byte[w * h * 3];
+                    List<FaceNet.Box>[] found = new List<FaceNet.Box>[batch];
+                    double[] sig = null;
                     bool end = false;
                     for (int n = 0; !end; )
                     {
@@ -91,15 +102,22 @@ namespace SubtitleStudio
                         }
                         if (have == 0) break;
                         if (have == 1 || workers == 1)
-                            for (int k = 0; k < have; k++) found[k] = WinFaces.Detect(dets.Value, frames[k], w, h);
+                            for (int k = 0; k < have; k++) found[k] = dets.Value.Detect(frames[k], w, h);
                         else
                             System.Threading.Tasks.Parallel.For(0, have, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = workers },
-                                delegate (int k) { found[k] = WinFaces.Detect(dets.Value, frames[k], w, h); });
+                                delegate (int k) { found[k] = dets.Value.Detect(frames[k], w, h); });
                         for (int k = 0; k < have; k++, n++)
                         {
                             long ms = fromMs + n * 1000L / Fps;
-                            foreach (Rectangle b in found[k])
-                                hits.Add(new Hit(ms, new RectangleF(b.X / (float)w, b.Y / (float)h, b.Width / (float)w, b.Height / (float)h)));
+                            double[] now = Signature(frames[k], w, h);
+                            if (sig != null && Diff(sig, now) > CutDiff) hits.Add(new Hit(ms, RectangleF.Empty));
+                            sig = now;
+                            foreach (FaceNet.Box b in found[k])
+                            {
+                                // פנים בקצה - התיבה של הרשת יכולה לבלוט מהתמונה
+                                RectangleF r = RectangleF.FromLTRB(Math.Max(0, b.X), Math.Max(0, b.Y), Math.Min(1, b.X + b.W), Math.Min(1, b.Y + b.H));
+                                if (r.Width > 0 && r.Height > 0) hits.Add(new Hit(ms, r));
+                            }
                         }
                         if (progress != null) progress(Math.Min(1, (n * 1000L / Fps) / (double)span));
                     }
@@ -111,6 +129,32 @@ namespace SubtitleStudio
                 }
             }
             return hits;
+        }
+
+        /// <summary>16x9 ממוצעי בהירות של פריים BGR24 (בכל גודל).</summary>
+        internal static double[] Signature(byte[] bgr, int w, int h)
+        {
+            double[] sum = new double[144];
+            int[] cnt = new int[144];
+            for (int y = 0; y < h; y++)
+            {
+                int row = y * 9 / h * 16, i = y * w * 3;
+                for (int x = 0; x < w; x++, i += 3)
+                {
+                    int c = row + x * 16 / w;
+                    sum[c] += (bgr[i] * 29 + bgr[i + 1] * 150 + bgr[i + 2] * 77) >> 8;
+                    cnt[c]++;
+                }
+            }
+            for (int c = 0; c < 144; c++) sum[c] /= Math.Max(1, cnt[c]);
+            return sum;
+        }
+
+        internal static double Diff(double[] a, double[] b)
+        {
+            double d = 0;
+            for (int c = 0; c < a.Length; c++) d += Math.Abs(a[c] - b[c]);
+            return d / a.Length;
         }
 
         private class Track
@@ -149,10 +193,16 @@ namespace SubtitleStudio
         }
 
         /// <summary>מהפנים שנמצאו - אזורים: קישור לאורך זמן (פער של עד 0.8 שנייה = אותן פנים), ולכל פנים אזור שזז (מלבן, טשטוש חזק),
-        /// מרבע שנייה לפני הראשונה עד רבע שנייה אחרי האחרונה. מסלול ארוך - כמה אזורים של עד 10 שניות (הגודל של אזור = הגדול במסלול שלו).</summary>
+        /// מרבע שנייה לפני הראשונה עד רבע שנייה אחרי האחרונה. מסלול ארוך - כמה אזורים של עד 10 שניות (הגודל של אזור = הגדול במסלול שלו).
+        /// **חיתוך סצנה** (`Hit.IsCut`, 0.8.52): לא מקשרים דרכו, ואזור לא נמשך מעבר לו - עד כאן אזור של הסצנה הקודמת טשטש עוד שליש שנייה
+        /// מהבאה (ואזור של הבאה - רבע שנייה מהקודמת). בצד החדש - מבט אחד לפני החיתוך (שם הוא קרה, בין שני מבטים).</summary>
         internal static List<BlurZone> ToZones(List<Hit> hits, long durMs)
         {
-            hits = new List<Hit>(hits);
+            List<long> cuts = new List<long>();
+            List<Hit> faces = new List<Hit>();
+            foreach (Hit h in hits) { if (h.IsCut) cuts.Add(h.Ms); else faces.Add(h); }
+            cuts.Sort();
+            hits = faces;
             hits.Sort(delegate (Hit a, Hit b) { return a.Ms.CompareTo(b.Ms); });
             List<Track> tracks = new List<Track>();
             int i = 0;
@@ -162,7 +212,7 @@ namespace SubtitleStudio
                 List<Hit> now = new List<Hit>();
                 while (i < hits.Count && hits[i].Ms == ms) now.Add(hits[i++]);
                 List<Track> open = new List<Track>();
-                foreach (Track t in tracks) if (ms - t.Last.Ms <= 800 && t.Last.Ms < ms) open.Add(t);
+                foreach (Track t in tracks) if (ms - t.Last.Ms <= 800 && t.Last.Ms < ms && CutAfter(cuts, t.Last.Ms) > ms) open.Add(t);
                 // התאמה חמדנית: הזוג הכי דומה קודם
                 while (now.Count > 0)
                 {
@@ -181,12 +231,20 @@ namespace SubtitleStudio
 
             List<BlurZone> zones = new List<BlurZone>();
             long step = 1000 / Fps;
+            // חיפוש בקטע קצר מאוד (פחות מחצי שנייה) - גם מבט אחד נחשב
+            bool brief = hits.Count == 0 || hits[hits.Count - 1].Ms - hits[0].Ms < 500;
             foreach (Track t in tracks)
             {
+                long cutBefore = CutAtOrBefore(cuts, t.Hits[0].Ms), cutAfter = CutAfter(cuts, t.Last.Ms);
+                // סצנה קצרה (בין שני חיתוכים) - מספיק חצי מהמבטים שבה: בגד שעבר מול המצלמה נראה כשלושה ״חיתוכים״ בחצי שנייה,
+                // ופנים שנראו בשני המבטים שבין שניים מהם נזרקו (``שיעור לדוגמה.mp4``, 61.0-61.2 - בלי טשטוש)
+                if (!brief && t.Hits.Count < Math.Min(MinLooks, (int)((SceneLooks(cutBefore, cutAfter, hits, step) + 1L) / 2))) continue;
                 List<ZoneKey> keys = new List<ZoneKey>();
                 foreach (Hit h in t.Hits) keys.Add(new ZoneKey(h.Ms, Pad(h.Box)));
                 keys = Simplify(keys, 0.012f);
                 long from = Math.Max(0, t.Hits[0].Ms - 250), to = t.Last.Ms + step + 250;
+                if (cutBefore >= 0) from = Math.Max(from, cutBefore - step);
+                to = Math.Min(to, cutAfter);
                 if (durMs > 0) to = Math.Min(durMs, to);
                 // עד 10 שניות לאזור (וחפיפה של נקודה אחת), כדי שהגודל הקבוע לא יתנפח כשהפנים מתקרבות למצלמה
                 int start = 0;
@@ -204,7 +262,9 @@ namespace SubtitleStudio
                         end++;
                     }
                     BlurZone z = new BlurZone();
-                    z.Kind = "face"; z.Look = BlurZone.Blur; z.Pct = 100;  // הכי חזק: ב-80 פנים בתקריב (חצי מסך) עוד היו מזוהות (clip.mp4, 40s) z.Ellipse = false;     // מלבן: הרבה אזורים נצרבים דרך מסכה (`MaskGraph`), והיא מלבנים
+                    z.Kind = "face"; z.Look = BlurZone.Blur;
+                    z.Pct = 100;          // הכי חזק: ב-80 פנים בתקריב (חצי מסך) עוד היו מזוהות (clip.mp4, 40s)
+                    z.Ellipse = false;    // מלבן: הרבה אזורים נצרבים דרך מסכה (`MaskGraph`), והיא מלבנים
                     z.FromMs = start == 0 ? from : keys[start].Ms;
                     z.ToMs = end == keys.Count - 1 ? to : keys[end].Ms;
                     if (end > start) { z.Path = keys.GetRange(start, end - start + 1); z.Area = z.Path[0].Area; }
@@ -216,6 +276,31 @@ namespace SubtitleStudio
             }
             zones.Sort(delegate (BlurZone a, BlurZone b) { return a.FromMs.CompareTo(b.FromMs); });
             return zones;
+        }
+
+        /// <summary>כמה מבטים יש בסצנה שבין <paramref name="cutBefore"/> ל-<paramref name="cutAfter"/>. בלי חיתוך בצד - עד הפנים הראשונות/האחרונות
+        /// שנמצאו (הקטע שנסרק לא ידוע כאן); ``int.MaxValue`` כשאין חיתוך בכלל.</summary>
+        private static int SceneLooks(long cutBefore, long cutAfter, List<Hit> faces, long step)
+        {
+            if (cutBefore < 0 && cutAfter == long.MaxValue) return int.MaxValue;
+            long a = cutBefore >= 0 ? cutBefore : faces[0].Ms;
+            long b = cutAfter != long.MaxValue ? cutAfter : faces[faces.Count - 1].Ms + step;
+            return (int)Math.Max(1, (b - a + step / 2) / step);
+        }
+
+        /// <summary>החיתוך הראשון אחרי <paramref name="ms"/> (ממוינים), או ``long.MaxValue``.</summary>
+        private static long CutAfter(List<long> cuts, long ms)
+        {
+            foreach (long c in cuts) if (c > ms) return c;
+            return long.MaxValue;
+        }
+
+        /// <summary>החיתוך האחרון עד <paramref name="ms"/> (כולל), או -1.</summary>
+        private static long CutAtOrBefore(List<long> cuts, long ms)
+        {
+            long r = -1;
+            foreach (long c in cuts) { if (c > ms) break; r = c; }
+            return r;
         }
 
         /// <summary>מוציא את אזורי הפנים (``Kind == "face"``) שכולם בתוך <paramref name="fromMs"/>-<paramref name="toMs"/> (עם הריפוד של רבע
@@ -261,37 +346,5 @@ namespace SubtitleStudio
         }
 
         private static float Dev(float va, float vb, float vi, double f) { return (float)Math.Abs(va + (vb - va) * f - vi); }
-    }
-
-    /// <summary>הקריאות ל-WinRT - מחלקה משלהן, כמו `WinVoice`: במחשב בלי WinRT החריגה נזרקת בקריאה ונתפסת אצל מי שקרא.</summary>
-    internal static class WinFaces
-    {
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static bool Supported() { return Windows.Media.FaceAnalysis.FaceDetector.IsSupported; }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static object Create() { return Wait(Windows.Media.FaceAnalysis.FaceDetector.CreateAsync()); }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static List<Rectangle> Detect(object detector, byte[] gray, int w, int h)
-        {
-            List<Rectangle> r = new List<Rectangle>();
-            Windows.Storage.Streams.IBuffer buf = Windows.Security.Cryptography.CryptographicBuffer.CreateFromByteArray(gray);
-            using (Windows.Graphics.Imaging.SoftwareBitmap sb = Windows.Graphics.Imaging.SoftwareBitmap.CreateCopyFromBuffer(
-                       buf, Windows.Graphics.Imaging.BitmapPixelFormat.Gray8, w, h))
-            {
-                IList<Windows.Media.FaceAnalysis.DetectedFace> faces = Wait(((Windows.Media.FaceAnalysis.FaceDetector)detector).DetectFacesAsync(sb));
-                foreach (Windows.Media.FaceAnalysis.DetectedFace f in faces)
-                    r.Add(new Rectangle((int)f.FaceBox.X, (int)f.FaceBox.Y, (int)f.FaceBox.Width, (int)f.FaceBox.Height));
-            }
-            return r;
-        }
-
-        private static T Wait<T>(Windows.Foundation.IAsyncOperation<T> op)
-        {
-            while (op.Status == Windows.Foundation.AsyncStatus.Started) Thread.Sleep(2);
-            if (op.Status != Windows.Foundation.AsyncStatus.Completed) throw new InvalidOperationException("WinRT: " + op.Status);
-            return op.GetResults();
-        }
     }
 }

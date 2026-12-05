@@ -40,7 +40,7 @@ rem  License texts are embedded too, so the single EXE carries its own
 rem  paperwork: MIT for our code, GPLv3 for FFmpeg, OFL for the font.
 
 echo Compiling...
-"%CSC%" /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 ^
+"%CSC%" /nologo /target:winexe /platform:anycpu /optimize+ /unsafe /codepage:65001 ^
   /out:"build\payload\Subtext-app.exe" ^
   /win32icon:"build\app.ico" ^
   /win32manifest:"build\app.manifest" ^
@@ -51,8 +51,10 @@ echo Compiling...
   /resource:"licenses\OFL-1.1-IBM-Plex.txt",OFL-1.1.txt ^
   /resource:"LICENSE",MIT.txt ^
   /resource:"licenses\MIT-GifX.txt",MIT-GifX.txt ^
+  /resource:"licenses\MIT-YuNet.txt",MIT-YuNet.txt ^
   /resource:"licenses\AGPL-3.0-Hspell.txt",AGPL-3.0.txt ^
   /resource:"assets\spell\torah-he.txt",torah-he.txt ^
+  /resource:"assets\models\yunet.bin",yunet.bin ^
   /reference:System.dll ^
   /reference:System.Core.dll ^
   /reference:System.Drawing.dll ^
@@ -61,6 +63,7 @@ echo Compiling...
   /reference:System.Security.dll ^
   /reference:System.IO.Compression.dll ^
   /reference:System.IO.Compression.FileSystem.dll ^
+  /reference:System.Numerics.dll ^
   /reference:"%WINMD%\Windows.Foundation.winmd" ^
   /reference:"%WINMD%\Windows.Media.winmd" ^
   /reference:"%WINMD%\Windows.Storage.winmd" ^

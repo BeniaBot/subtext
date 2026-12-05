@@ -32,10 +32,10 @@ try {
     else { Write-Host 'the engine was not unpacked - the packages may find another ffmpeg on PATH' }
 } catch { Write-Host ('the engine was not unpacked: ' + $_.Exception.Message) }
 $expect = [ordered]@{
-    'logic' = 225; 'autotime' = 36; 'scenecuts' = 47; 'list' = 12; 'roundtrip' = 15
+    'logic' = 226; 'autotime' = 36; 'scenecuts' = 47; 'list' = 12; 'roundtrip' = 15
     'update-notes' = 31; 'ui' = 65; 'layout' = 125; 'project' = 115; 'screens' = 45
     'fuzz' = 11; 'long' = 15; 'stt' = 146; 'errors' = 41; 'buttons' = 14
-    'source' = 9; 'audio' = 30; 'qa' = 106; 'spell' = 76; 'release' = 67; 'settings' = 19; 'subs' = 76; 'cut' = 57; 'import' = 34; 'assistant' = 104; 'chatflow' = 52; 'local' = 166; 'gif' = 64; 'convert' = 61
+    'source' = 9; 'audio' = 30; 'qa' = 106; 'spell' = 76; 'release' = 67; 'settings' = 19; 'subs' = 78; 'cut' = 57; 'import' = 34; 'assistant' = 104; 'chatflow' = 52; 'local' = 166; 'gif' = 64; 'convert' = 61
     # name@en = the same package with -Lang en: the whole layout is mirrored there
     'buttons@en' = 14; 'layout@en' = 125; 'screens@en' = 45
 }

@@ -1028,7 +1028,7 @@ namespace SubtitleStudio
         {
             Dictionary<string, object> r = new Dictionary<string, object>();
             if (_mi == null || !_mi.HasVideo) { r["error"] = "אין וידאו פתוח"; return r; }
-            if (!Faces.Available) { r["error"] = "בווינדוס הזה אין גלאי פנים מובנה - מסמנים ביד: ״כלים ▾ ← טשטוש וצנזורה״ או add_blur_zone"; return r; }
+            if (!Faces.Available) { r["error"] = "גלאי הפנים לא נטען - מסמנים ביד: ״כלים ▾ ← טשטוש וצנזורה״ או add_blur_zone"; return r; }
             double fs = c.Num("from_sec", -1), ts = c.Num("to_sec", -1);
             long from = fs > 0 ? (long)Math.Round(fs * 1000) : 0, to = ts > 0 ? Math.Min(_mi.DurationMs, (long)Math.Round(ts * 1000)) : _mi.DurationMs;
             if (to <= from) { r["error"] = "to_sec חייב להיות אחרי from_sec"; return r; }

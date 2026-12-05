@@ -1871,7 +1871,7 @@ MKV לא מקבל את התמונה של RealMedia כמו שהיא. ״MP4 - נפ
 למצוא פנים	Find faces
 מחפש את כל הפנים בווידאו (או רק בקטע שסימנתם על הציר) ומוסיף לכל אחת אזור שזז איתה - בלי אינטרנט, בגלאי של ווינדוס	Finds all the faces in the video (or only in the part you marked on the timeline) and adds an area that moves with each one - offline, with the detector built into Windows
 אין גלאי פנים	No face detector
-בווינדוס הזה אין גלאי פנים מובנה (הוא קיים מווינדוס 10). את הפנים מסמנים ביד - גוררים על התמונה.	This Windows has no built-in face detector (it exists from Windows 10). Mark the faces by hand - drag on the picture.
+גלאי הפנים לא נטען. את הפנים מסמנים ביד - גוררים על התמונה.	The face detector did not load. Mark the faces by hand - drag on the picture.
 לעצור	Stop
 מחפש פנים בווידאו...	Looking for faces in the video...
 מחפש פנים בווידאו... {0}%	Looking for faces in the video... {0}%

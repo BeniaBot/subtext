@@ -426,6 +426,8 @@ $want = @(
     @('MIT.txt',      'MIT License'),
     # מקודד ה-GIF הועבר מ-GifX (1.12.2026) - MIT דורש את שורת זכויות היוצרים עם כל עותק
     @('MIT-GifX.txt', 'Copyright (c) 2026 xnet2'),
+    # גלאי הפנים YuNet (0.8.52) - הרשת מוטמעת, וזכויות היוצרים איתה
+    @('MIT-YuNet.txt', 'Copyright (c) 2020 Shiqi Yu'),
     @('GPL-3.0.txt',  'GNU GENERAL PUBLIC LICENSE'),
     @('OFL-1.1.txt',  'SIL OPEN FONT LICENSE'),
     @('AGPL-3.0.txt', 'GNU AFFERO GENERAL PUBLIC LICENSE')

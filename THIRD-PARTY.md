@@ -9,6 +9,7 @@
 | **גופן IBM Plex Sans Hebrew** (מוטמע ב‑EXE) | **SIL OFL 1.1** | להשתמש, להטמיע ולהפיץ; אסור למכור את הגופן בפני עצמו |
 | **ידע מ‑Subtitle Edit** (רשימת חריגות בקריאת חותמות זמן) | **MIT** | הכול; שורת זכויות היוצרים נשמרת |
 | **מקודד ה‑GIF של GifX** (לוח צבעים לכל פריים, LZW - הועבר ל‑C# ב‑`src\GifEncoder.cs`) | **MIT** | הכול; שורת זכויות היוצרים נשמרת |
+| **גלאי הפנים YuNet** (רשת של 230KB, מוטמעת ב‑EXE; רצה בקוד שלנו, `src\FaceNet.cs`) | **MIT** | הכול; שורת זכויות היוצרים נשמרת |
 | **מילון Hspell** (בדיקת איות, **לא ב‑EXE**, יורד בנפרד רק למי שמבקש) | **AGPLv3** | להשתמש ולהפיץ, עם הרישיון והפניה למקור |
 | **תמלול על המחשב** (בטא; **לא ב‑EXE**, יורד בנפרד רק למי שמבקש): המנוע sherpa-onnx, ‏ONNX Runtime, והמודל העברי zipformer2-66m | **Apache 2.0**, **MIT**, **CC BY 4.0** | להשתמש ולהפיץ, עם הרישיונות והקרדיט ליוצרים |
 | **מודלים נוספים על המחשב** (בטא, מ‑0.8.46; **לא ב‑EXE**, כל אחד יורד בנפרד רק למי שמבקש): תרגום קל בשני הכיוונים (quickmt), תרגום מדויק (TranslateGemma), תמלול מדויק (Whisper של ivrit.ai), העוזר על המחשב (Gemma 4), והמנועים שלהם | **CC BY 4.0**, **Gemma Terms of Use**, **Apache 2.0**, **MIT** ועוד - הפירוט למטה | להשתמש ולהפיץ, עם הרישיונות והקרדיט; ב‑Gemma - גם לפי תנאי השימוש שלה |
@@ -263,6 +264,26 @@ Gemma is provided under and subject to the Gemma Terms of Use found at
 with k-means refinement, redmean distance, Floyd-Steinberg dithering, LZW, and a palette per frame built from the changed pixels
 only. Our additions (dark-aware threshold, keeping what is already on screen, parallel frames, the ffmpeg frame pipe) are under
 our MIT. The copyright notice and license are kept in `licenses/MIT-GifX.txt` and inside the EXE.*
+
+---
+
+## YuNet — גלאי הפנים
+
+״למצוא פנים״ בחלון הטשטוש (מ‑0.8.52) משתמש ב‑**YuNet** (גרסת 2023mar), גלאי פנים קטן מאת Shiqi Yu ושותפיו,
+מ‑[opencv_zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), ברישיון MIT. המשקלים **ללא שינוי**
+בערכים - רק נשמרו מחדש בפורמט פשוט משלנו (`build\make-yunet.py`, ‏`assets\models\yunet.bin`), והרשת רצה בקוד C# שלנו
+(`src\FaceNet.cs`, ב‑MIT שלנו) - בלי ONNX Runtime ובלי ספריות. זה אותו גלאי שמשמש את MooviMaker.
+
+| | |
+|---|---|
+| זכויות יוצרים · Copyright | 2020 Shiqi Yu |
+| רישיון · License | **MIT** |
+| נוסח הרישיון · License text | [`licenses/MIT-YuNet.txt`](licenses/MIT-YuNet.txt) - וגם בתוך ה‑EXE (״על התוכנה ← שמירת נוסח הרישיונות״) |
+| מקור · Source | https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet · https://github.com/ShiqiYu/libfacedetection |
+
+*"Find faces" in the blur window (since 0.8.52) uses **YuNet** (2023mar) by Shiqi Yu et al., from opencv_zoo, under the MIT
+license. The weights are unchanged in value, only re-saved in a simple format of ours (`build\make-yunet.py`), and the network
+runs in our own C# code (`src\FaceNet.cs`, under our MIT) - no ONNX Runtime, no libraries.*
 
 ---
 

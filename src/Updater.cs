@@ -18,7 +18,7 @@ namespace SubtitleStudio
     {
         /// <summary>גרסת התוכנה. חייבת להיות זהה לתגית ה-Release בגיטהאב (בלי v).</summary>
         public const string Version = "0.8.51";
-        public const string Repo = "BeniaBot/subtitle-studio";
+        public const string Repo = "BeniaBot/subtext";
         public const string HomePage = "https://github.com/" + Repo;
 
         public static int[] Parse(string v)
@@ -219,10 +219,9 @@ namespace SubtitleStudio
             return h.Length == 64 ? h.ToUpperInvariant() : "";
         }
 
-        /// <summary>השמות שהמאגר נקרא בהם. **גשר לשינוי השם ל-Subtext:** גרסאות
-        /// 0.7.x ומטה מקבלות רק את הראשון, ולכן המאגר לא משנה שם עד שרוב המשתמשים
-        /// עברו לגרסה שמקבלת את שניהם. אחרי שינוי שם, גיטהאב מפנה את הבקשה הישנה,
-        /// אבל כתובות ההורדה שבתשובה כבר בשם החדש.</summary>
+        /// <summary>השמות שהמאגר נקרא בהם. **המאגר נקרא Subtext מ-5.12.2026** (קודם subtitle-studio). גיטהאב
+        /// מפנה את הבקשות בשם הישן (0.8.0-0.8.51 שואלות בו), אבל כתובות ההורדה שבתשובה כבר בשם החדש - ולכן
+        /// שני השמות כאן. 0.7.x ומטה מקבלות רק את הישן: הן לא מתעדכנות לבד יותר (נכתב להן בפורום).</summary>
         internal static readonly string[] RepoNames = { "BeniaBot/subtitle-studio", "BeniaBot/subtext" };
 
         /// <summary>הקובץ הזה יורד ומורץ, ולכן הכתובת חייבת להיות של המאגר

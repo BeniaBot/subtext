@@ -17,7 +17,7 @@ namespace SubtitleStudioSetup
         public const string UninstallExe = "uninstall.exe";
         public const string Marker = "installed.txt";
         public const string Publisher = "BeniaBot";
-        public const string Home = "https://github.com/BeniaBot/subtitle-studio";
+        public const string Home = "https://github.com/BeniaBot/subtext";
         public const string ShortcutName = "Subtext.lnk";
 
         public const string RegUninstall =

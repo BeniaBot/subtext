@@ -190,7 +190,7 @@ $realGz = $lmT.GetField('GzSizes', $SF).GetValue($null); $realSha = $lmT.GetFiel
 $realUrl = [string]$lmT.GetField('BaseUrl', $SF).GetValue($null)
 Check 'הטבלה: שמונה קבצים, לכל אחד גודל, גודל דחוס וטביעה' ($realFiles.Count -eq 8 -and $realSizes.Count -eq 8 -and $realGz.Count -eq 8 -and $realSha.Count -eq 8 -and ($realSha | Where-Object { $_.Length -ne 64 }).Count -eq 0) ''
 $dlBytes = [long]$lmT.GetProperty('DownloadBytes', $SF).GetValue($null, $null)
-Check 'ההורדה: כ-62 מגה, מהמאגר שלנו, ממהדורה נפרדת' ($dlBytes -gt 60MB -and $dlBytes -lt 70MB -and $realUrl -eq 'https://github.com/BeniaBot/subtitle-studio/releases/download/local-stt-he-1/') ("" + $dlBytes + ' ' + $realUrl)
+Check 'ההורדה: כ-62 מגה, מהמאגר שלנו, ממהדורה נפרדת' ($dlBytes -gt 60MB -and $dlBytes -lt 70MB -and $realUrl -eq 'https://github.com/BeniaBot/subtext/releases/download/local-stt-he-1/') ("" + $dlBytes + ' ' + $realUrl)
 
 function UseFake {
     $lmT.GetField('FolderOverride', $SF).SetValue($null, [string]$model)

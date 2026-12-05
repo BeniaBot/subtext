@@ -86,11 +86,11 @@
 
 הורדה:
 
-https://github.com/BeniaBot/subtitle-studio/releases/latest
+https://github.com/BeniaBot/subtext/releases/latest
 
 קוד מקור:
 
-https://github.com/BeniaBot/subtitle-studio
+https://github.com/BeniaBot/subtext
 
 ---
 

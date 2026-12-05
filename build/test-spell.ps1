@@ -274,8 +274,8 @@ $E2 = Join-Path $work 'dictE'
 $r = Download $E2 $s.Port $true
 StopServer $s
 Check 'ביטול: נעצר, בלי מילון חלקי' ((-not $r.Ok) -and $r.Error.Contains('בוטלה') -and -not (Test-Path (Join-Path $E2 'he_IL.dic')) -and (Leftovers $E2) -eq 0) $r.Error
-$spT.GetField('BaseUrl', $SF).SetValue($null, 'https://github.com/BeniaBot/subtitle-studio/releases/download/spell-he-1.4/')
-Check 'כתובת ההורדה האמיתית היא במאגר שלנו' (([string]$spT.GetField('BaseUrl', $SF).GetValue($null)).StartsWith('https://github.com/BeniaBot/subtitle-studio/releases/download/')) ''
+$spT.GetField('BaseUrl', $SF).SetValue($null, 'https://github.com/BeniaBot/subtext/releases/download/spell-he-1.4/')
+Check 'כתובת ההורדה האמיתית היא במאגר שלנו' (([string]$spT.GetField('BaseUrl', $SF).GetValue($null)).StartsWith('https://github.com/BeniaBot/subtext/releases/download/')) ''
 
 # ================= 3. בדיקת השגיאות ובממשק =================
 Write-Host 'בבדיקת השגיאות ובממשק'

@@ -65,12 +65,12 @@ run. The app runs it as a separate process; it does not link against it or patch
 
 בהתאם ל‑GPLv3 סעיף 6: קוד המקור המלא של בילד ה‑FFmpeg המצורף זמין בקישורים
 שלמעלה, ללא תשלום. מי שמעדיף לקבלו בדרך אחרת מוזמן לפתוח
-[Issue](https://github.com/BeniaBot/subtitle-studio/issues) והוא יסופק.
+[Issue](https://github.com/BeniaBot/subtext/issues) והוא יסופק.
 ההצעה תקפה לשלוש שנים מיום ההפצה של כל מהדורה.
 
 *Per GPLv3 §6: the complete corresponding source of the bundled FFmpeg build is available
 at the links above at no charge. If you prefer another delivery method, open an
-[Issue](https://github.com/BeniaBot/subtitle-studio/issues) and it will be provided.
+[Issue](https://github.com/BeniaBot/subtext/issues) and it will be provided.
 This offer is valid for three years from the distribution of each release.*
 
 ### מה זה אומר בפועל · What this means
@@ -180,7 +180,7 @@ and the license texts travel with the pack (`LICENSES.txt`).*
 
 נוסח הרישיונות של המנוע ושל ONNX Runtime נמצא בקובץ `LICENSES.txt` שיורד עם החבילה
 ונשמר ליד הקבצים. החבילה נארזת בסקריפט `build\make-local-stt.ps1`.
-| ההפצה שלנו · Our copy | המהדורה [`spell-he-1.4`](https://github.com/BeniaBot/subtitle-studio/releases/tag/spell-he-1.4), עם הרישיון וקובץ ה‑README המקורי |
+| ההפצה שלנו · Our copy | המהדורה [`spell-he-1.4`](https://github.com/BeniaBot/subtext/releases/tag/spell-he-1.4), עם הרישיון וקובץ ה‑README המקורי |
 
 ---
 
@@ -198,7 +198,7 @@ once, only when the user picks it, from a dedicated pre-release in this reposito
 folder. Nothing of it is inside the EXE. Every file's SHA‑256 is verified, the engines run as
 separate processes, and each pack carries the full license texts (`LICENSES.txt`).*
 
-**תרגום קל, מאנגלית לעברית** — המהדורה [`local-mt-1`](https://github.com/BeniaBot/subtitle-studio/releases/tag/local-mt-1)
+**תרגום קל, מאנגלית לעברית** — המהדורה [`local-mt-1`](https://github.com/BeniaBot/subtext/releases/tag/local-mt-1)
 
 | רכיב · Component | רישיון · License | מקור · Source |
 |---|---|---|
@@ -210,7 +210,7 @@ separate processes, and each pack carries the full license texts (`LICENSES.txt`
 | **sherpa-onnx** 2.0.1 (המודול לפייתון) ו‑**ONNX Runtime** · Python module and ONNX Runtime | Apache License 2.0; MIT | https://github.com/k2-fsa/sherpa-onnx |
 | **Microsoft Visual C++ runtime** 14.44 — שלושה קבצים מהמתקין הרשמי, ללא שינוי, כדי שהמנוע ירוץ בלי להתקין דבר · three files from the official redistributable, unmodified | Microsoft Visual Studio redistributable files | https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist |
 
-**תרגום מדויק, בין שפות רבות** — המהדורה [`local-llm-1`](https://github.com/BeniaBot/subtitle-studio/releases/tag/local-llm-1)
+**תרגום מדויק, בין שפות רבות** — המהדורה [`local-llm-1`](https://github.com/BeniaBot/subtext/releases/tag/local-llm-1)
 
 | רכיב · Component | רישיון · License | מקור · Source |
 |---|---|---|
@@ -224,7 +224,7 @@ Gemma is provided under and subject to the Gemma Terms of Use found at
 [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy).
 מי שמוריד את המודל מתחייב להשתמש בו לפי התנאים והמדיניות האלה; בחלון ההורדה ובחלון ״מודלים על המחשב״ כתוב שהוא כפוף להם.
 
-**תמלול עברית מדויק** — המהדורה [`local-stt-he-2`](https://github.com/BeniaBot/subtitle-studio/releases/tag/local-stt-he-2) (רץ עם הפייתון ו‑CTranslate2 של התרגום הקל, שיורדים איתו)
+**תמלול עברית מדויק** — המהדורה [`local-stt-he-2`](https://github.com/BeniaBot/subtext/releases/tag/local-stt-he-2) (רץ עם הפייתון ו‑CTranslate2 של התרגום הקל, שיורדים איתו)
 
 | רכיב · Component | רישיון · License | מקור · Source |
 |---|---|---|
@@ -234,13 +234,13 @@ Gemma is provided under and subject to the Gemma Terms of Use found at
 | **Tokenizers** 0.23.3 | Apache License 2.0 | https://github.com/huggingface/tokenizers |
 | **tqdm** 4.70.1, ללא שינוי · unmodified | MPL-2.0 AND MIT | https://github.com/tqdm/tqdm |
 
-**תרגום קל מעברית לאנגלית** (מ‑0.8.48) — המהדורה [`local-mt-2`](https://github.com/BeniaBot/subtitle-studio/releases/tag/local-mt-2) (רץ עם המנוע של התרגום הקל, מ‑`local-mt-1`)
+**תרגום קל מעברית לאנגלית** (מ‑0.8.48) — המהדורה [`local-mt-2`](https://github.com/BeniaBot/subtext/releases/tag/local-mt-2) (רץ עם המנוע של התרגום הקל, מ‑`local-mt-1`)
 
 | רכיב · Component | רישיון · License | מקור · Source |
 |---|---|---|
 | **quickmt-he-en** — מודל תרגום של פרויקט quickmt. ‏`model.bin` נשמר מחדש במשקלים של 8 ביט (התרגום זהה), השאר ללא שינוי · weights re-saved as int8, the rest unmodified | Creative Commons Attribution 4.0 (CC BY 4.0) | https://huggingface.co/quickmt/quickmt-he-en |
 
-**העוזר החכם על המחשב** (מ‑0.8.48) — המהדורה [`local-assist-1`](https://github.com/BeniaBot/subtitle-studio/releases/tag/local-assist-1) (רץ עם llama.cpp, מ‑`local-llm-1`)
+**העוזר החכם על המחשב** (מ‑0.8.48) — המהדורה [`local-assist-1`](https://github.com/BeniaBot/subtext/releases/tag/local-assist-1) (רץ עם llama.cpp, מ‑`local-llm-1`)
 
 | רכיב · Component | רישיון · License | מקור · Source |
 |---|---|---|

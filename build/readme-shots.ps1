@@ -69,9 +69,9 @@ for ($i = 0; $i -le $dur * 100; $i++) {
     if ((-not $isOn -or $i -eq $dur * 100) -and $s0 -ge 0) { $spans += , @($s0, $t); $s0 = -1 }
 }
 $he = @('ברוכים הבאים לשיעור', 'היום נלמד להוסיף כתוביות', 'עוצרים איפה שהדיבור מתחיל', 'לוחצים על הכפתור הכחול',
-        'והכתובית מופיעה על התמונה', 'אפשר גם לתמלל ולתרגם', 'ובסוף - יוצרים סרט חדש', 'הסרט המקורי לא משתנה', 'בהצלחה!', 'נתראה בשיעור הבא')
+        'והכתובית מופיעה על התמונה', 'אפשר גם לתמלל ולתרגם', 'ובסוף - שומרים וידאו חדש', 'הקובץ המקורי לא משתנה', 'בהצלחה!', 'נתראה בשיעור הבא')
 $en = @('Welcome to the lesson', 'Today: adding subtitles', 'Pause where the speech begins', 'Press the blue button',
-        'The subtitle shows on the picture', 'You can transcribe and translate', 'Then make a new video', 'The original never changes', 'Good luck!', 'See you next time')
+        'The subtitle shows on the picture', 'You can transcribe and translate', 'Then save a new video', 'The original file never changes', 'Good luck!', 'See you next time')
 $texts = if ($Lang -eq 'en') { $en } else { $he }
 
 function NewMain {
@@ -98,7 +98,7 @@ function Snap($f, $file) {
 # ---- מסך הפתיחה: אחרונים נקיים ----
 $recent = (TY 'Settings').GetField('Recent', $ST)
 $names = if ($Lang -eq 'en') { @('Lesson 1.mp4', 'Family event.mp4', 'Lecture.subtext') } else { @('שיעור א.mp4', 'בר מצווה.mp4', 'הרצאה.subtext') }
-$rdir = Join-Path $Out ('recent-' + $Lang + '\' + $(if ($Lang -eq 'en') { 'Videos' } else { 'סרטים' })); New-Item -ItemType Directory -Force $rdir | Out-Null
+$rdir = Join-Path $Out ('recent-' + $Lang + '\' + $(if ($Lang -eq 'en') { 'Videos' } else { 'וידאו' })); New-Item -ItemType Directory -Force $rdir | Out-Null
 $list = New-Object 'System.Collections.Generic.List[string]'
 foreach ($n in $names) { $f = Join-Path $rdir $n; if (-not (Test-Path $f)) { Copy-Item $demo $f }; $list.Add($f) }
 $recent.SetValue($null, $list)

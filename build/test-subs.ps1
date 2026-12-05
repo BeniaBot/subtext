@@ -656,10 +656,11 @@ Rep 'faces: a scene cut ends the area there, and the face after it is a new area
 $hits = [Activator]::CreateInstance([Collections.Generic.List`1].MakeGenericType($hT))
 for ($k = 0; $k -le 20; $k++) { HitAt (100 * $k) 0.4 0.3 0.1 0.15 }
 HitAt 4000 0.6 0.6 0.05 0.07
+HitAt 1100 0.75 0.3 0.1 0.15
 foreach ($c in 900, 1100, 1400, 3000, 5000) { $ca = New-Object object[] 2; $ca[0] = [long]$c; $ca[1] = [Drawing.RectangleF]::Empty; [void]$hits.Add([Activator]::CreateInstance($hT, $ca)) }
 $wz = (TY 'Faces').GetMethod('ToZones', $ST).Invoke($null, @($hits, [long]60000))
 $wTxt = ($wz | ForEach-Object { '' + $_.FromMs + '-' + $_.ToMs }) -join ' '
-Rep 'faces: something passing in front of the camera (three cuts in half a second) - the face stays blurred all along; one look in a long scene is still a mistake' ($wTxt -eq '0-900 800-1100 1000-1400 1300-2350') $wTxt
+Rep 'faces: something passing in front of the camera (three cuts in half a second) - the face stays blurred all along, a face seen once before it was covered too; one look in a long scene is still a mistake' ($wTxt -eq '0-900 800-1100 1000-1400 1000-1400 1300-2350') $wTxt
 # חיפוש פנים חוזר באותו קטע מחליף את הקודם (עד 1.11 - כל פנים פעמיים): בתוך 0-10 שניות יוצא, בולט מהקטע / סומן ביד - נשאר
 $dz = [Activator]::CreateInstance([Collections.Generic.List`1].MakeGenericType($zT))
 foreach ($spec in @(@(1000, 4000, 'face'), @(9800, 10200, 'face'), @(8000, 12000, 'face'), @(2000, 3000, $null))) { $q = Zone 0.1 0.1 0.2 0.2 $spec[0] $spec[1] 0 $false; $q.Kind = $spec[2]; $dz.Add($q) }

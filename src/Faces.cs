@@ -19,7 +19,7 @@ namespace SubtitleStudio
     {
         /// <summary>מבטים בשנייה - כמו MooviMaker (``every = 0.1``); עד 0.8.51 ארבעה.</summary>
         internal const int Fps = 10;
-        /// <summary>פנים שנראו פחות מזה - כנראה טעות (כמו MooviMaker), חוץ מחיפוש בקטע של פחות מחצי שנייה, ובסצנה קצרה - חצי מהמבטים שבה.</summary>
+        /// <summary>פנים שנראו פחות מזה - כנראה טעות (כמו MooviMaker), חוץ מחיפוש בקטע של פחות מחצי שנייה, ובסצנה קצרה (עד 8 מבטים - פחות).</summary>
         internal const int MinLooks = 3;
         /// <summary>עד כמה חוטים של גלאי במקביל, וכמה פריימים במנה.</summary>
         internal static int MaxWorkers = 6, Batch = 24;
@@ -236,9 +236,11 @@ namespace SubtitleStudio
             foreach (Track t in tracks)
             {
                 long cutBefore = CutAtOrBefore(cuts, t.Hits[0].Ms), cutAfter = CutAfter(cuts, t.Last.Ms);
-                // סצנה קצרה (בין שני חיתוכים) - מספיק חצי מהמבטים שבה: בגד שעבר מול המצלמה נראה כשלושה ״חיתוכים״ בחצי שנייה,
-                // ופנים שנראו בשני המבטים שבין שניים מהם נזרקו (``שיעור לדוגמה.mp4``, 61.0-61.2 - בלי טשטוש)
-                if (!brief && t.Hits.Count < Math.Min(MinLooks, (int)((SceneLooks(cutBefore, cutAfter, hits, step) + 1L) / 2))) continue;
+                // **סצנה קצרה** (בין שני חיתוכים): עד 6 מבטים - מבט אחד מספיק, 7-8 - שניים. בגד שעבר מול המצלמה נראה כשלושה ״חיתוכים״
+                // בחצי שנייה, ופנים שנראו בין שניים מהם נזרקו (``שיעור לדוגמה.mp4``, 61.0-61.2); בכלל ״חצי מהמבטים״ עוד נזרקו פנים שנראו פעם
+                // אחת לפני שהבגד כיסה אותן - ונצרבו גלויות שני פריימים. טשטוש מיותר לשליש שנייה עדיף על פנים גלויות.
+                int need = (int)Math.Min(MinLooks, Math.Max(1, (SceneLooks(cutBefore, cutAfter, hits, step) - 3L) / 2));
+                if (!brief && t.Hits.Count < need) continue;
                 List<ZoneKey> keys = new List<ZoneKey>();
                 foreach (Hit h in t.Hits) keys.Add(new ZoneKey(h.Ms, Pad(h.Box)));
                 keys = Simplify(keys, 0.012f);

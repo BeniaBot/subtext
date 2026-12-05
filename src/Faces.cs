@@ -23,6 +23,8 @@ namespace SubtitleStudio
         internal const int MinLooks = 3;
         /// <summary>עד כמה חוטים של גלאי במקביל, וכמה פריימים במנה.</summary>
         internal static int MaxWorkers = 6, Batch = 24;
+        /// <summary>הצלע הארוכה של התמונה שבה מחפשים.</summary>
+        internal static int ScanSide = FaceNet.Side;
 
         internal class Hit
         {
@@ -53,7 +55,7 @@ namespace SubtitleStudio
             if (fromMs < 0) fromMs = 0;
             long span = Math.Max(1, toMs - fromMs);
             // הצלע הארוכה 640 (``FaceNet.Side``) - גם בווידאו קטן יותר (פנים קטנות נמצאות טוב יותר בהגדלה), כמו MooviMaker
-            int side = FaceNet.Side, w, h;
+            int side = ScanSide, w, h;
             if (mi.Width >= mi.Height) { w = side; h = (int)Math.Round(side * (double)mi.Height / mi.Width) & ~1; }
             else { h = side; w = (int)Math.Round(side * (double)mi.Width / mi.Height) & ~1; }
             if (w < 32 || h < 32) return hits;
@@ -265,8 +267,8 @@ namespace SubtitleStudio
                     }
                     BlurZone z = new BlurZone();
                     z.Kind = "face"; z.Look = BlurZone.Blur;
-                    z.Pct = 100;          // הכי חזק: ב-80 פנים בתקריב (חצי מסך) עוד היו מזוהות (clip.mp4, 40s)
-                    z.Ellipse = false;    // מלבן: הרבה אזורים נצרבים דרך מסכה (`MaskGraph`), והיא מלבנים
+                    z.Pct = 100;          // הכי חזק (מ-0.8.52 העוצמה יחסית לגודל הפנים - `BlurZone.FaceClass`)
+                    z.Ellipse = false;    // טשטוש של פנים הוא תמיד עיגול רך (`BlurZone.FaceOval`); ״עיגול״ משנה רק פיקסלים ושחור
                     z.FromMs = start == 0 ? from : keys[start].Ms;
                     z.ToMs = end == keys.Count - 1 ? to : keys[end].Ms;
                     if (end > start) { z.Path = keys.GetRange(start, end - start + 1); z.Area = z.Path[0].Area; }

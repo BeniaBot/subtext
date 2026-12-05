@@ -117,18 +117,20 @@ namespace SubtitleStudio
             // (10 שניות): ‏12 אזורים 1.3 שניות, ‏16 - 12.6, ‏24 - לא נגמר (גם באזורים פשוטים). חיפוש פנים מוסיף עשרות. מעל `ChainMax` - לכל
             // מראה ועוצמה: המראה על כל התמונה פעם אחת, מסכה אפורה שבה כל אזור מלבן לבן בזמן שלו (drawbox עם enable - נח מחוץ לזמן),
             // ושכבה אחת דרך המסכה. עיגולים נשארים בשרשרת (המסכה מלבנים בלבד).
-            if (Zones.Count <= ChainMax)
-            {
-                for (int i = 0; i < Zones.Count; i++) sb.Append(Zones[i].GraphTail(w, h, shiftMs, "z" + i, ZoneTailMs));
-                return sb.ToString();
-            }
+            // **אזורי פנים (0.8.52) - תמיד במסכה**, קבוצה לכל מראה, עוצמה וצורה; הטשטוש והפיקסלים יחסיים לפנים שעל המסך (`BlurZone.FaceLevels`).
+            // שאר האזורים - כמו עד כאן (עד `ChainMax` מהם - בשרשרת)
+            int plain = 0;
+            foreach (BlurZone z in Zones) if (!z.IsFace) plain++;
             Dictionary<string, List<BlurZone>> groups = new Dictionary<string, List<BlurZone>>();
             List<string> order = new List<string>();
             for (int i = 0; i < Zones.Count; i++)
             {
                 BlurZone z = Zones[i];
-                if (z.Ellipse) { sb.Append(z.GraphTail(w, h, shiftMs, "z" + i, ZoneTailMs)); continue; }
-                string key = z.Look == BlurZone.Black ? "black" : z.Look + ":" + z.Pct;
+                string key;
+                if (z.IsFace)
+                    key = "face:" + z.Look + ":" + z.Pct + ":" + z.FaceOval;
+                else if (plain <= ChainMax || z.Ellipse) { sb.Append(z.GraphTail(w, h, shiftMs, "z" + i, ZoneTailMs)); continue; }
+                else key = z.Look == BlurZone.Black ? "black" : z.Look + ":" + z.Pct;
                 if (!groups.ContainsKey(key)) { groups[key] = new List<BlurZone>(); order.Add(key); }
                 groups[key].Add(z);
             }
@@ -222,10 +224,24 @@ namespace SubtitleStudio
         public void RenderZonesWith(Graphics g, RectangleF video, Bitmap frame, long posMs, int always)
         {
             if (frame == null || video.Width < 4 || video.Height < 4) return;
+            // **העוצמה של הפנים - לפי הפנים שעל המסך עכשיו**, כמו בצריבה (`BlurZone.FaceLevels`): לכל מראה, עוצמה וצורה - הגדולה והקטנה
+            double aspect = frame.Width / (double)frame.Height;
+            Dictionary<string, int[]> levels = new Dictionary<string, int[]>();
+            for (int zi = 0; zi < Zones.Count; zi++)
+            {
+                BlurZone z = Zones[zi];
+                if (!z.IsFace || (zi != always && !z.ActiveAt(posMs))) continue;
+                string key = z.Look + ":" + z.Pct + ":" + z.FaceOval;
+                int c = z.FaceClass(aspect);
+                int[] lv;
+                if (!levels.TryGetValue(key, out lv)) levels[key] = new int[] { c, c };
+                else { lv[0] = Math.Max(lv[0], c); lv[1] = Math.Min(lv[1], c); }
+            }
             for (int zi = 0; zi < Zones.Count; zi++)
             {
                 BlurZone z = Zones[zi];
                 if (zi != always && !z.ActiveAt(posMs)) continue;
+                if (z.IsFace) { int[] lv = levels[z.Look + ":" + z.Pct + ":" + z.FaceOval]; RenderFace(g, video, frame, z, posMs, lv[0], lv[1]); continue; }
                 Rectangle src = z.PixelsAt(posMs, frame.Width, frame.Height);
                 if (src.IsEmpty) continue;
                 float kx = video.Width / frame.Width, ky = video.Height / frame.Height;
@@ -265,6 +281,102 @@ namespace SubtitleStudio
                 catch { }
                 finally { g.Restore(saved); }
             }
+        }
+
+        /// <summary>**אזור פנים בתצוגה** (0.8.52) - כמו בצריבה (`BlurZone.MaskGraph` עם `IsFace`): המלבן המדויק של הרגע (`RectAt`), עוצמה לפי
+        /// הפנים הגדולות שעל המסך (<paramref name="maxCls"/>; `FaceClass`), טשטוש בעיגול רך (שלושת המלבנים של `OvalRects`, ומסכה מטושטשת
+        /// לפי הקטנות - <paramref name="minCls"/>), ופיקסלים ברשת שמתחילה בפינת התמונה (כמו ``pixelize`` בצריבה).</summary>
+        internal static void RenderFace(Graphics g, RectangleF video, Bitmap frame, BlurZone z, long posMs, int maxCls, int minCls)
+        {
+            int fw = frame.Width, fh = frame.Height;
+            RectangleF r = z.RectAt(posMs);
+            Rectangle box = Rectangle.FromLTRB(Math.Max(0, (int)Math.Round(r.Left * fw)), Math.Max(0, (int)Math.Round(r.Top * fh)),
+                                               Math.Min(fw, (int)Math.Round(r.Right * fw)), Math.Min(fh, (int)Math.Round(r.Bottom * fh)));
+            if (box.Width < 2 || box.Height < 2) return;
+            float kx = video.Width / fw, ky = video.Height / fh;
+            bool oval = z.FaceOval;
+            double feather = oval && z.Look != BlurZone.Black ? BlurZone.FaceFeatherPx(minCls, fh) : 0;
+            int m = (int)Math.Ceiling(feather * 3);
+            Rectangle src = Rectangle.Intersect(new Rectangle(box.X - m, box.Y - m, box.Width + 2 * m, box.Height + 2 * m), new Rectangle(0, 0, fw, fh));
+            RectangleF dest = new RectangleF(video.X + src.X * kx, video.Y + src.Y * ky, src.Width * kx, src.Height * ky);
+            GraphicsState saved = g.Save();
+            try
+            {
+                using (Bitmap part = frame.Clone(src, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                {
+                    if (z.Look == BlurZone.Pixels) Pixelate(part, src.X, src.Y, BlurZone.FacePixels(maxCls, z.Pct, fh));
+                    else if (z.Look == BlurZone.Blur) GaussBlur(part, BlurZone.FaceBlurPx(maxCls, z.Pct, fh));
+                    else using (Graphics pg = Graphics.FromImage(part)) pg.Clear(Color.Black);
+                    if (oval)
+                        using (Bitmap mask = new Bitmap(src.Width, src.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                        {
+                            using (Graphics mg = Graphics.FromImage(mask))
+                            {
+                                mg.Clear(Color.Black);
+                                foreach (RectangleF q in BlurZone.OvalRects(new RectangleF(box.X - src.X, box.Y - src.Y, box.Width, box.Height)))
+                                    mg.FillRectangle(Brushes.White, Rectangle.Round(q));
+                            }
+                            if (feather > 0) GaussBlur(mask, feather);
+                            SetAlpha(part, mask);
+                        }
+                    g.InterpolationMode = z.Look == BlurZone.Pixels ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBilinear;
+                    g.PixelOffsetMode = PixelOffsetMode.Half;
+                    g.DrawImage(part, dest);
+                }
+            }
+            catch { }
+            finally { g.Restore(saved); }
+        }
+
+        /// <summary>פיקסלים במקום: משבצות של <paramref name="block"/> ברשת שמתחילה בפינת התמונה (<paramref name="ox"/>, <paramref name="oy"/> -
+        /// איפה החלק בתמונה), כל משבצת - הממוצע של מה שבתוכה.</summary>
+        internal static void Pixelate(Bitmap bmp, int ox, int oy, double block)
+        {
+            int w = bmp.Width, h = bmp.Height;
+            System.Drawing.Imaging.BitmapData d = bmp.LockBits(new Rectangle(0, 0, w, h), System.Drawing.Imaging.ImageLockMode.ReadWrite,
+                System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try
+            {
+                int stride = d.Stride;
+                byte[] buf = new byte[stride * h];
+                System.Runtime.InteropServices.Marshal.Copy(d.Scan0, buf, 0, buf.Length);
+                for (int by = (int)Math.Floor(oy / block); by * block < oy + h; by++)
+                {
+                    int y0 = Math.Max(0, (int)Math.Round(by * block) - oy), y1 = Math.Min(h, (int)Math.Round((by + 1) * block) - oy);
+                    if (y1 <= y0) continue;
+                    for (int bx = (int)Math.Floor(ox / block); bx * block < ox + w; bx++)
+                    {
+                        int x0 = Math.Max(0, (int)Math.Round(bx * block) - ox), x1 = Math.Min(w, (int)Math.Round((bx + 1) * block) - ox);
+                        if (x1 <= x0) continue;
+                        long sb = 0, sg = 0, sr = 0, n = 0;
+                        for (int y = y0; y < y1; y++)
+                            for (int x = x0, i = y * stride + x0 * 4; x < x1; x++, i += 4) { sb += buf[i]; sg += buf[i + 1]; sr += buf[i + 2]; n++; }
+                        byte b = (byte)(sb / n), gg = (byte)(sg / n), rr = (byte)(sr / n);
+                        for (int y = y0; y < y1; y++)
+                            for (int x = x0, i = y * stride + x0 * 4; x < x1; x++, i += 4) { buf[i] = b; buf[i + 1] = gg; buf[i + 2] = rr; }
+                    }
+                }
+                System.Runtime.InteropServices.Marshal.Copy(buf, 0, d.Scan0, buf.Length);
+            }
+            finally { bmp.UnlockBits(d); }
+        }
+
+        /// <summary>השקיפות של <paramref name="bmp"/> = הבהירות של <paramref name="mask"/> (באותו גודל).</summary>
+        private static void SetAlpha(Bitmap bmp, Bitmap mask)
+        {
+            Rectangle all = new Rectangle(0, 0, bmp.Width, bmp.Height);
+            System.Drawing.Imaging.BitmapData d = bmp.LockBits(all, System.Drawing.Imaging.ImageLockMode.ReadWrite, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            System.Drawing.Imaging.BitmapData md = mask.LockBits(all, System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try
+            {
+                byte[] a = new byte[d.Stride * bmp.Height], b = new byte[md.Stride * bmp.Height];
+                System.Runtime.InteropServices.Marshal.Copy(d.Scan0, a, 0, a.Length);
+                System.Runtime.InteropServices.Marshal.Copy(md.Scan0, b, 0, b.Length);
+                for (int y = 0; y < bmp.Height; y++)
+                    for (int x = 0; x < bmp.Width; x++) a[y * d.Stride + x * 4 + 3] = b[y * md.Stride + x * 4 + 2];
+                System.Runtime.InteropServices.Marshal.Copy(a, 0, d.Scan0, a.Length);
+            }
+            finally { bmp.UnlockBits(d); mask.UnlockBits(md); }
         }
 
         /// <summary>טשטוש גאוסיאני משוער במקום: שלושה ממוצעים נעים בכל כיוון, ברוחבים שמתאימים לסיגמה (Kovesi).</summary>
@@ -620,6 +732,56 @@ namespace SubtitleStudio
 
         public bool Moving { get { return Path != null && Path.Count > 1; } }
 
+        /// <summary>אזור של ״למצוא פנים״ (`Faces.ToZones`). **מ-0.8.52 נצרב תמיד במסכה** (`MaskGraph`), במלבן המדויק של כל רגע (`RectAt`),
+        /// בעוצמה לפי גודל הפנים (`FaceClass`) ובטשטוש - בעיגול רך (`OvalRects`, `FaceFeather`); והתצוגה כמוהו (`SubStyle.RenderFace`).</summary>
+        internal bool IsFace { get { return Kind == "face"; } }
+
+        /// <summary>**המלבן המדויק ברגע הזה** (0.8.52): גם המרכז וגם הגודל בקו ישר בין הנקודות, כמו MooviMaker (``BlurSpot.Lerp``).
+        /// `AreaAt` נותן את הגודל הגדול במסלול (בשרשרת ``crop`` הוא בגודל קבוע) - בפנים שמתקרבות למצלמה מלבן מנופח.</summary>
+        public RectangleF RectAt(long ms)
+        {
+            if (!Moving) return Area;
+            int n = Path.Count;
+            if (ms <= Path[0].Ms) return Path[0].Area;
+            if (ms >= Path[n - 1].Ms) return Path[n - 1].Area;
+            int i = 0;
+            while (i < n - 2 && Path[i + 1].Ms <= ms) i++;
+            RectangleF a = Path[i].Area, b = Path[i + 1].Area;
+            float f = (float)((ms - Path[i].Ms) / (double)Math.Max(1, Path[i + 1].Ms - Path[i].Ms));
+            return new RectangleF(a.X + (b.X - a.X) * f, a.Y + (b.Y - a.Y) * f, a.Width + (b.Width - a.Width) * f, a.Height + (b.Height - a.Height) * f);
+        }
+
+        /// <summary>**גודל הפנים, במדרגות של פי 2** (0.8.52): הצלע הקצרה של המלבן הגדול במסלול, בפיקסלים של תמונה בגובה 1080 (כך התצוגה
+        /// המוקטנת והצריבה מקבלות אותה מדרגה). לפיו העוצמה של אזור פנים - **יחסית לפנים, לא לתמונה**: עד 0.8.51 הטשטוש היה לפי גובה התמונה,
+        /// ופנים בתקריב (חצי מסך) עוד היו מזוהות גם ב-100. אזורים באותה מדרגה נצרבים במסכה אחת.</summary>
+        internal int FaceClass(double aspect)
+        {
+            SizeF s = Moving ? MaxSize() : Area.Size;
+            double px = Math.Max(4, Math.Min(s.Width * aspect, s.Height) * 1080);
+            return (int)Math.Round(Math.Log(px, 2));
+        }
+
+        /// <summary>הטשטוש של אזור פנים (סיגמה, בפיקסלים של תמונה בגובה 1080): ב-100 - כרבע מהמלבן (MooviMaker ״חזק״: חמישית).</summary>
+        internal static double FaceSigma(int cls, int pct) { return Math.Max(1, Math.Pow(2, cls) * (0.06 + 0.16 * pct / 100.0)); }
+        /// <summary>משבצת הפיקסלים של אזור פנים (בגובה 1080): ב-100 - שש משבצות לרוחב המלבן, ב-60 - עשר (MooviMaker: שמונה).</summary>
+        internal static double FaceBlock(int cls, int pct) { return Math.Max(2, Math.Pow(2, cls) / (16 - 10 * pct / 100.0)); }
+        /// <summary>הקצה הרך של עיגול (סיגמה של המסכה, בגובה 1080): 5% מהמלבן - נאכל מהריפוד שסביב הפנים, לא מהפנים.</summary>
+        internal static double FaceFeather(int cls) { return Math.Max(1, Math.Pow(2, cls) * 0.05); }
+        /// <summary>אזור פנים בעיגול: טשטוש תמיד, ומראה אחר כשבחרו ״עיגול״.</summary>
+        internal bool FaceOval { get { return Look == Blur || Ellipse; } }
+
+        /// <summary>**העיגול** של אזור פנים: חמישה מלבנים מהגבוה והצר עד הרחב והנמוך - מלבן בפינות מעוגלות, ו-drawbox יודע לצייר אותם (המסכה
+        /// היא מלבנים). הליבה של הפנים (בלי הריפוד של `Faces.Pad`) כולה בתוך האמצעי. חמישה ולא שלושה: הריכוך של המסכה לפי הפנים הקטנות
+        /// שעל המסך (`FaceLevels`), ובשלושה - לפנים גדולות לידן היו פינות מדורגות.</summary>
+        internal static RectangleF[] OvalRects(RectangleF b)
+        {
+            float[,] k = { { 0.5f, 1f }, { 0.74f, 0.94f }, { 0.86f, 0.86f }, { 0.94f, 0.74f }, { 1f, 0.5f } };
+            RectangleF[] r = new RectangleF[5];
+            for (int i = 0; i < 5; i++)
+                r[i] = new RectangleF(b.X + b.Width * (1 - k[i, 0]) / 2, b.Y + b.Height * (1 - k[i, 1]) / 2, b.Width * k[i, 0], b.Height * k[i, 1]);
+            return r;
+        }
+
         public BlurZone Clone()
         {
             BlurZone z = (BlurZone)MemberwiseClone();
@@ -741,16 +903,27 @@ namespace SubtitleStudio
             long a = FromMs < 0 ? 0 : FromMs, b = ToMs < 0 ? 10000000000L : ToMs;
             if (b <= a) return r;
             if (!Moving) { r.Add(new ZoneSeg(Area, a, b)); return r; }
+            // **פנים (0.8.52): חלק לכל מבט (עשירית שנייה), במלבן המדויק** (`RectAt`) - הכיסוי זז עם הפנים ובגודל שלהן. עד כאן חצי שנייה,
+            // בגודל הגדול במסלול: מלבן מנופח שקפץ פעמיים בשנייה
+            bool face = IsFace;
+            long step = face ? 100 : 500;
             long k0 = Path[0].Ms, k1 = Path[Path.Count - 1].Ms;
-            if (a < k0) r.Add(new ZoneSeg(AreaAt(k0), a, Math.Min(b, k0)));
+            if (a < k0) r.Add(new ZoneSeg(face ? RectAt(k0) : AreaAt(k0), a, Math.Min(b, k0)));
             long s = Math.Max(a, k0), e = Math.Min(b, k1);
             for (long t = s; t < e; )
             {
-                long t2 = Math.Min(e, t + 500);
-                r.Add(new ZoneSeg(RectangleF.Union(AreaAt(t), AreaAt(t2)), t, t2));
+                long t2 = Math.Min(e, t + step);
+                RectangleF u;
+                if (face)
+                {
+                    u = RectangleF.Union(RectAt(t), RectAt(t2));
+                    foreach (ZoneKey k in Path) if (k.Ms > t && k.Ms < t2) u = RectangleF.Union(u, k.Area);
+                }
+                else u = RectangleF.Union(AreaAt(t), AreaAt(t2));
+                r.Add(new ZoneSeg(u, t, t2));
                 t = t2;
             }
-            if (b > k1) r.Add(new ZoneSeg(AreaAt(k1), Math.Max(a, k1), b));
+            if (b > k1) r.Add(new ZoneSeg(face ? RectAt(k1) : AreaAt(k1), Math.Max(a, k1), b));
             return r;
         }
 
@@ -767,9 +940,12 @@ namespace SubtitleStudio
         {
             CultureInfo ic = CultureInfo.InvariantCulture;
             System.Text.StringBuilder boxes = new System.Text.StringBuilder();
-            List<string> when = new List<string>();
+            List<double[]> spans = new List<double[]>();
             List<double[]> segs = new List<double[]>();
-            bool black = zones[0].Look == Black;
+            BlurZone z0 = zones[0];
+            bool black = z0.Look == Black;
+            // **פנים (0.8.52):** העוצמה לפי הפנים שעל המסך (`FaceLevels`); עיגול = שלושה מלבנים ומסכה רכה
+            bool face = z0.IsFace, oval = face && z0.FaceOval;
             foreach (BlurZone z in zones)
                 foreach (ZoneSeg sg in z.Segments())
                 {
@@ -777,12 +953,16 @@ namespace SubtitleStudio
                     double more = z.ToMs >= 0 && sg.To == z.ToMs ? tail : 0;
                     double from = Math.Max(0, (sg.From - shiftMs) / 1000.0), to = Math.Min(1e7, (sg.To - shiftMs + more) / 1000.0);
                     if (to <= from) continue;
-                    Rectangle px = PixelsOf(sg.Area, w, h);
-                    if (px.IsEmpty) continue;
+                    if (PixelsOf(sg.Area, w, h).IsEmpty) continue;
                     string en = string.Format(ic, "between(t,{0:0.###},{1:0.#####})", from, to);
-                    boxes.AppendFormat(ic, "drawbox=x={0}:y={1}:w={2}:h={3}:color={4}:t=fill:enable='{5}',", px.X, px.Y, px.Width, px.Height, black ? "black" : "white", en);
-                    when.Add(en);
-                    segs.Add(new double[] { from, to, px.X, px.Y, px.Width, px.Height });
+                    spans.Add(new double[] { from, to });
+                    foreach (RectangleF part in oval ? OvalRects(sg.Area) : new RectangleF[] { sg.Area })
+                    {
+                        Rectangle px = PixelsOf(part, w, h);
+                        if (px.IsEmpty) continue;
+                        boxes.AppendFormat(ic, "drawbox=x={0}:y={1}:w={2}:h={3}:color={4}:t=fill:enable='{5}',", px.X, px.Y, px.Width, px.Height, black ? "black" : "white", en);
+                        segs.Add(new double[] { from, to, px.X, px.Y, px.Width, px.Height });
+                    }
                 }
             if (boxes.Length == 0) return "";
             // **הרבה מלבנים - ״מלבנים נודדים״** (1.11): כל פריים עובר על כל ה-drawbox בשרשרת, אז הזמן גדל בריבוע של אורך הסרט. נמדד: 4 שניות
@@ -794,21 +974,126 @@ namespace SubtitleStudio
                 boxes.Append(SlotBoxes(segs, black ? "black" : "white", tag, dir, prefix)).Append(',');
             }
             if (black) return boxes.ToString();
-            BlurZone z0 = zones[0];
+            // **מתי המראה רץ** - איחוד הזמנים של כל החלקים (רצופים ונוגעים - אחד). עד 0.8.52 ביטוי לכל חלק: מעל 300 בלי ``enable``, והטשטוש רץ
+            // על כל פריים. עם חלק לכל עשירית שנייה בפנים, וקבוצה לכל מדרגת גודל - הצריבה של ``שיעור לדוגמה.mp4`` עלתה מ-37 ל-186 שניות
+            spans.Sort(delegate (double[] p, double[] q) { return p[0].CompareTo(q[0]); });
+            List<string> when = new List<string>();
+            for (int i = 0; i < spans.Count; )
+            {
+                double a = spans[i][0], b = spans[i][1];
+                int j = i + 1;
+                while (j < spans.Count && spans[j][0] <= b + 0.05) { b = Math.Max(b, spans[j][1]); j++; }
+                when.Add(string.Format(ic, "between(t,{0:0.###},{1:0.#####})", a, b));
+                i = j;
+            }
             string look;
-            if (z0.Look == Pixels)
+            string whenAny = when.Count <= 300 ? ":enable='" + AnyOf(when) + "'" : "";
+            string masks = boxes.ToString().TrimEnd(',');
+            string levels = "";
+            if (face)
+            {
+                // **פנים: העוצמה לפי הפנים שעל המסך** (0.8.52) - הטשטוש / הפיקסלים לפי הגדולות שבהן (אף פנים לא מקבלות פחות ממה שלהן), והקצה
+                // הרך לפי הקטנות (שלא יאכל אותן). ``sendcmd`` משנה אותם כשהפנים שעל המסך משתנות. **שכבה אחת לכל אזורי הפנים:** קבוצה לכל מדרגת
+                // גודל הכפילה את השכבה (מסכה, alphamerge, overlay - רצות על כל פריים, גם בלי פנים): שש מדרגות - פי חמישה בזמן הצריבה
+                int maxCls, minCls;
+                levels = FaceLevels(zones, w, h, shiftMs, tail, tag, dir, prefix, oval, out maxCls, out minCls);
+                if (z0.Look == Pixels)
+                    look = string.Format(ic, "pixelize@{0}_v=w={1}:h={1}", tag, FacePixels(maxCls, z0.Pct, h)) + whenAny;
+                else
+                    look = string.Format(ic, "format=gbrp,gblur@{0}_v=sigma={1:0.##}:steps=2", tag, FaceBlurPx(maxCls, z0.Pct, h)) + whenAny;
+                // הקצה הרך של העיגול: המסכה עצמה מטושטשת (אפור, מישור אחד). **``format=gray`` לפני - חובה:** ``drawbox`` לא מצייר על אפור
+                // (ffmpeg ממיר ל-yuvj444p), ובלי להחזיר במפורש ``gblur`` נשאר שם והמעבר ל-``alphamerge`` דוחס לטווח 16-235. נמדד: בתוך
+                // הפנים 92% טשטוש ו-8% מהפנים האמיתיות (עיניים ופה נראו), ומחוץ להן 6% טשטוש על כל התמונה
+                if (oval) masks += string.Format(ic, ",format=gray,gblur@{0}_f=sigma={1:0.##}:steps=2", tag, FaceFeatherPx(minCls, h)) + whenAny;
+            }
+            else if (z0.Look == Pixels)
             {
                 int k = z0.Block(h);
                 look = string.Format(ic, "scale={0}:{1}:flags=area,scale={2}:{3}:flags=neighbor", Math.Max(1, w / k), Math.Max(1, h / k), w, h);
             }
             else
-                look = "format=gbrp,gblur=sigma=" + Math.Max(0.5, z0.Pct / 100.0 * h * 0.03).ToString("0.##", ic) + ":steps=2" +
-                       (when.Count <= 300 ? ":enable='" + AnyOf(when) + "'" : "");
-            string masks = boxes.ToString().TrimEnd(',');
+                look = "format=gbrp,gblur=sigma=" + Math.Max(0.5, z0.Pct / 100.0 * h * 0.03).ToString("0.##", ic) + ":steps=2" + whenAny;
             return string.Format(ic,
-                "split[{0}_a][{0}_b];[{0}_b]{1}[{0}_l];[{0}_a]split[{0}_o][{0}_m];[{0}_m]format=gray,drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill,{2}[{0}_k];" +
+                "{3}split[{0}_a][{0}_b];[{0}_b]{1}[{0}_l];[{0}_a]split[{0}_o][{0}_m];[{0}_m]format=gray,drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill,{2}[{0}_k];" +
                 "[{0}_l][{0}_k]alphamerge[{0}_la];[{0}_o][{0}_la]overlay,",
-                tag, look, masks);
+                tag, look, masks, levels);
+        }
+
+        /// <summary>העוצמות של אזור פנים בתמונה בגובה <paramref name="h"/> (מעוגלות - כך גם הפקודות וגם התצוגה מקבלות אותו מספר). משבצת
+        /// הפיקסלים זוגית: ``pixelize`` מחלק אותה בשניים למישורי הצבע (yuv420), ובמשבצת אי-זוגית הצבע זולג על הקצוות של המשבצות.</summary>
+        internal static double FaceBlurPx(int cls, int pct, int h) { return Math.Round(Math.Max(0.5, FaceSigma(cls, pct) * h / 1080.0), 2); }
+        internal static int FacePixels(int cls, int pct, int h) { return Math.Max(2, 2 * (int)Math.Round(FaceBlock(cls, pct) * h / 1080.0 / 2)); }
+        internal static double FaceFeatherPx(int cls, int h) { return Math.Round(Math.Max(0.5, FaceFeather(cls) * h / 1080.0), 2); }
+
+        /// <summary>**מדרגות הגודל של הפנים שעל המסך, לאורך הצריבה:** הגדולה והקטנה בכל רגע (מעבר על תחילות וסופים, עם מונה לכל מדרגה).
+        /// כותב לתיקייה קובצי ``sendcmd`` שמשנים את העוצמה בכל שינוי, ומחזיר את קטע השרשרת שקורא אותם (ריק - בלי תיקייה, ואז העוצמה
+        /// לפי הגדולה והקטנה בכל הקטע). <paramref name="maxCls"/>/<paramref name="minCls"/> - ההתחלה.</summary>
+        private static string FaceLevels(List<BlurZone> zones, int w, int h, long shiftMs, double tail, string tag, string dir, string prefix, bool oval,
+            out int maxCls, out int minCls)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            double aspect = w / (double)h;
+            List<KeyValuePair<double, int>> ev = new List<KeyValuePair<double, int>>();   // זמן, מדרגה (+1 נכנס / -1 יוצא מקודד בסימן)
+            int lo = int.MaxValue, hi = int.MinValue;
+            foreach (BlurZone z in zones)
+            {
+                double from = z.FromMs < 0 ? 0 : Math.Max(0, (z.FromMs - shiftMs) / 1000.0);
+                double to = z.ToMs < 0 ? 1e7 : (z.ToMs - shiftMs + tail) / 1000.0;
+                if (to <= from) continue;
+                int c = z.FaceClass(aspect);
+                lo = Math.Min(lo, c); hi = Math.Max(hi, c);
+                ev.Add(new KeyValuePair<double, int>(from, c + 1000));
+                ev.Add(new KeyValuePair<double, int>(to, -(c + 1000)));
+            }
+            if (ev.Count == 0) { maxCls = minCls = 10; return ""; }
+            maxCls = hi; minCls = lo;
+            if (dir == null) return "";
+            // יציאות לפני כניסות באותו רגע (אזור שנגמר כשאחר מתחיל לא נספר פעמיים)
+            ev.Sort(delegate (KeyValuePair<double, int> p, KeyValuePair<double, int> q)
+            {
+                int c = p.Key.CompareTo(q.Key);
+                return c != 0 ? c : p.Value.CompareTo(q.Value);
+            });
+            int[] count = new int[64];
+            List<string> lines = new List<string>();
+            int curMax = -1, curMin = -1;
+            bool first = true;
+            for (int i = 0; i < ev.Count; )
+            {
+                double t = ev[i].Key;
+                while (i < ev.Count && ev[i].Key == t)
+                {
+                    int v = ev[i].Value, c = Math.Abs(v) - 1000;
+                    c = Math.Max(0, Math.Min(63, c));
+                    count[c] += v > 0 ? 1 : -1;
+                    i++;
+                }
+                int mx = -1, mn = -1;
+                for (int c = 63; c >= 0; c--) if (count[c] > 0) { mx = c; break; }
+                for (int c = 0; c < 64; c++) if (count[c] > 0) { mn = c; break; }
+                if (mx < 0) continue;   // אין פנים - המראה כבוי ממילא (enable); נשארים על מה שהיה
+                if (first) { maxCls = mx; minCls = mn; first = false; curMax = mx; curMin = mn; continue; }
+                if (mx == curMax && (mn == curMin || !oval)) continue;
+                System.Text.StringBuilder cmd = new System.Text.StringBuilder(t.ToString("0.###", ic)).Append(' ');
+                if (zones[0].Look == Pixels) { int k = FacePixels(mx, zones[0].Pct, h); cmd.AppendFormat(ic, "pixelize@{0}_v w {1}, pixelize@{0}_v h {1}", tag, k); }
+                // **גם ``sigmaV``:** ``gblur`` קובע את האנכי פעם אחת, בהתחלה (-1 = כמו האופקי), ופקודה של ``sigma`` משנה רק את האופקי. נמדד:
+                // המסכה של פנים קטנות נמרחה לגובה בריכוך של הגדולות שהיו קודם - והן יצאו כמעט גלויות
+                else cmd.AppendFormat(ic, "gblur@{0}_v sigma {1:0.##}, gblur@{0}_v sigmaV {1:0.##}", tag, FaceBlurPx(mx, zones[0].Pct, h));
+                if (oval) cmd.AppendFormat(ic, ", gblur@{0}_f sigma {1:0.##}, gblur@{0}_f sigmaV {1:0.##}", tag, FaceFeatherPx(mn, h));
+                lines.Add(cmd.Append(';').ToString());
+                curMax = mx; curMin = mn;
+            }
+            if (lines.Count == 0) return "";
+            System.Text.StringBuilder chain = new System.Text.StringBuilder();
+            for (int f = 0; f * SlotFileLines < lines.Count; f++)
+            {
+                string name = prefix + "_" + tag + "_lv" + f + ".txt";
+                System.Text.StringBuilder file = new System.Text.StringBuilder();
+                for (int i = f * SlotFileLines; i < Math.Min(lines.Count, (f + 1) * SlotFileLines); i++) file.Append(lines[i]).Append('\n');
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name), file.ToString(), new System.Text.UTF8Encoding(false));
+                chain.Append("sendcmd=f=").Append(name).Append(',');
+            }
+            return chain.ToString();
         }
 
         /// <summary>מעל כמה מלבנים במסכה עוברים ל״מלבנים נודדים״ (`SlotBoxes`). מתחת - כמו עד 1.11 (נבדק בפיקסלים).</summary>

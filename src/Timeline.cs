@@ -874,9 +874,28 @@ namespace SubtitleStudio
                 using (SolidBrush b = new SolidBrush(Theme.Mix(Theme.WaveBack, Theme.PanelAlt, Theme.Dark ? 0.55f : 0.75f)))
                     g.FillRectangle(b, 0, laneTop, Width, laneBottom - laneTop);
                 Theme.HLine(g, Theme.BorderSoft, 0, Width, laneTop);
-                Theme.Str(g, Lang.T("כתוביות"), Theme.Small, Theme.TextFaint,
-                    new RectangleF(Width - Theme.S(74), laneTop + Theme.S(2), Theme.S(68), Theme.S(16)), Theme.SfUi);
+                // שם הפס - רק כשהמקום שלו פנוי. בלוק שמגיע לקצה צויר מעליו והשאיר חצי מילה מציצה (״כתוביו״, ״es״; 0.8.51)
+                string name = Lang.T("כתוביות");
+                RectangleF box = new RectangleF(Width - Theme.S(74), laneTop + Theme.S(2), Theme.S(68), Theme.S(16));
+                float tw = Math.Min(box.Width, Theme.Measure(g, name, Theme.Small).Width);
+                RectangleF ink = Lang.Rtl ? new RectangleF(box.Right - tw, box.Y, tw, box.Height) : new RectangleF(box.X, box.Y, tw, box.Height);
+                if (!CueUnder(ink))
+                    Theme.Str(g, name, Theme.Small, Theme.TextFaint, box, Theme.SfUi);
             }
+        }
+
+        /// <summary>יש בלוק (עם מרווח קטן) מתחת למלבן? במצב הצפוף הפסים יורדים מתחת להערה - אין התנגשות.</summary>
+        internal bool CueUnder(RectangleF r)
+        {
+            if (Doc == null || DenseMode()) return false;
+            RectangleF wide = RectangleF.Inflate(r, Theme.S(6), 0);
+            for (int i = 0; i < Doc.Cues.Count; i++)
+            {
+                Cue c = Doc.Cues[i];
+                if (MsToX(c.End) < wide.Left || MsToX(c.Start) > wide.Right) continue;
+                if (CueRect(c).IntersectsWith(wide)) return true;
+            }
+            return false;
         }
 
         /// <summary>קווי חיתוכי הסצנות. **דקים ואפורים בכוונה** - הם מידע רקע,

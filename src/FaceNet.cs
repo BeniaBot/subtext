@@ -11,10 +11,9 @@ namespace SubtitleStudio
     /// המנוע של ווינדוס (Windows ML בווינדוס 10 ישן לא מכיר את opset 11 של הרשת). כמו ב-MooviMaker של ״יוסי מחשבים״ (``FaceFinder``), שבנימין
     /// הצביע עליו. הרשת מוטמעת ב-EXE (``assets\models\yunet.bin``, ‏float32 - בדיוק המספרים של MooviMaker; נבנה ב-``build\make-yunet.py``) - כ-230KB.
     /// בה רק Conv (1x1, ‏3x3, ‏3x3 לכל ערוץ, ‏3x3 בצעד 2), ‏Relu, ‏MaxPool 2x2, ‏Resize פי 2 (הקרוב), ‏Add, ובסוף Transpose/Reshape/Sigmoid.
-    /// **מופע לכל חוט** - הוא מחזיק חוצצים לפי גודל התמונה. התמונה: BGR, ‏0..255, צלע עד <see cref="Side"/>.</summary>
+    /// **מופע לכל חוט** - הוא מחזיק חוצצים לפי גודל התמונה. התמונה: BGR, ‏0..255, בכל גודל (מרופדת לכפולה של 32; הגודל - ``Faces.ScanSide``).</summary>
     internal sealed class FaceNet
     {
-        internal const int Side = 640;
         /// <summary>מתחת לזה - לא פנים (כמו ב-MooviMaker).</summary>
         internal static float MinScore = 0.6f;
 
@@ -168,7 +167,7 @@ namespace SubtitleStudio
             s.Push(t.D);
         }
 
-        /// <summary>הפנים בתמונה <paramref name="bgr"/> (BGR24, ‏<paramref name="w"/>×<paramref name="h"/>, צלע ארוכה עד <see cref="Side"/>).
+        /// <summary>הפנים בתמונה <paramref name="bgr"/> (BGR24, ‏<paramref name="w"/>×<paramref name="h"/>).
         /// התיבות - חלקים מהתמונה, אחת לכל פנים (הטובה מבין החופפות).</summary>
         internal List<Box> Detect(byte[] bgr, int w, int h)
         {

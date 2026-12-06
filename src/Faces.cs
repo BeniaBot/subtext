@@ -12,7 +12,7 @@ namespace SubtitleStudio
     /// <summary>**פנים בווידאו** (0.8.35; הגלאי הוחלף ב-0.8.52): **YuNet** (`FaceNet` - רשת של 230KB בתוך ה-EXE, רצה בקוד שלנו), כמו
     /// ״טשטש את כל הפנים״ ב-MooviMaker של ״יוסי מחשבים״. עד 0.8.51 - הגלאי שמובנה בווינדוס (``Windows.Media.FaceAnalysis``); נמדד מול
     /// MooviMaker 1.3.2 על ``שיעור לדוגמה.mp4`` (5.12): הוא מצא כחצי מהפנים (426 מול 777 ״פנים-רגעים״; בקהל ברקע - 3 מול 13).
-    /// הדרך: ffmpeg מוציא פריימים בצבע (`Fps` לשנייה, הצלע הארוכה 640 - כמו MooviMaker), הגלאי על כל אחד (`Scan`), ואז קישור לאורך
+    /// הדרך: ffmpeg מוציא פריימים בצבע (`Fps` לשנייה, הצלע הארוכה `ScanSide`), הגלאי על כל אחד (`Scan`), ואז קישור לאורך
     /// זמן - אותן פנים בפריים הבא (חפיפה או מרכז קרוב) - ולכל פנים אזור שזז (`ToZones`: ריפוד לשיער ולסנטר, מסלול מצומצם, עד 10 שניות
     /// לאזור; פנים שנראו פחות מ-`MinLooks` מבטים - נזרקות).</summary>
     internal static class Faces
@@ -23,8 +23,11 @@ namespace SubtitleStudio
         internal const int MinLooks = 3;
         /// <summary>עד כמה חוטים של גלאי במקביל, וכמה פריימים במנה.</summary>
         internal static int MaxWorkers = 6, Batch = 24;
-        /// <summary>הצלע הארוכה של התמונה שבה מחפשים.</summary>
-        internal static int ScanSide = FaceNet.Side;
+        /// <summary>**הצלע הארוכה של התמונה שבה מחפשים - 1280** (6.12; עד כאן 640, כמו MooviMaker). נמדד על ``שיעור לדוגמה.mp4`` מול
+        /// הגלאי על כל פריים ב-1280 (``LeakProbe.cs`` ב-``_research\subtext-handoff\textdet``): פנים שנשארו גלויות בצריבה - 640: ‏442
+        /// (11 שניות), 960: ‏185 (26), **1280: ‏77 (58)**; שילוב - 640 בכל מבט ו-1280 בכל מבט שני: ‏121 (34), בכל רביעי: ‏267 (24).
+        /// MooviMaker באותו וידאו - 92 שניות. בצנזורה פנים גלויות הן הכישלון, וזמן הוא רק המתנה.</summary>
+        internal static int ScanSide = 1280;
 
         internal class Hit
         {
@@ -54,7 +57,7 @@ namespace SubtitleStudio
             if (toMs < 0 || toMs > mi.DurationMs) toMs = mi.DurationMs;
             if (fromMs < 0) fromMs = 0;
             long span = Math.Max(1, toMs - fromMs);
-            // הצלע הארוכה 640 (``FaceNet.Side``) - גם בווידאו קטן יותר (פנים קטנות נמצאות טוב יותר בהגדלה), כמו MooviMaker
+            // הצלע הארוכה `ScanSide` - גם בווידאו קטן יותר (פנים קטנות נמצאות טוב יותר בהגדלה)
             int side = ScanSide, w, h;
             if (mi.Width >= mi.Height) { w = side; h = (int)Math.Round(side * (double)mi.Height / mi.Width) & ~1; }
             else { h = side; w = (int)Math.Round(side * (double)mi.Width / mi.Height) & ~1; }

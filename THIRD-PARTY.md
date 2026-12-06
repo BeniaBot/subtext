@@ -303,6 +303,10 @@ compiles with the C# compiler that ships with Windows against .NET Framework 4.8
 [LZMA SDK](https://www.7-zip.org/sdk.html), which is in the **public domain**. The video engine
 is packed inside the EXE with LZMA — 27 MB instead of 37.*
 
+המעקב אחרי אזור (`src\Tracker.cs`) מבוסס על ObjectTracker של MooviMaker (MIT).
+
+*Area tracking (`src\Tracker.cs`) is based on ObjectTracker from MooviMaker (MIT).*
+
 ---
 
 ## בנייה בלי הבינארי · Building without the binary

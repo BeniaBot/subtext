@@ -554,12 +554,12 @@ namespace SubtitleStudio
             int P = (int)S(18);
             int iw = w - 2 * P;
             Font tf = Theme.F(12.5f, FontStyle.Bold), bf = Theme.Ui, sf = Theme.SmallBold, btnF = Theme.UiBold;
-            int headH = 0, th, bh, voiceH = b.VoiceRow ? (int)S(40) : 0, btnH = (int)S(36);
+            int headH = 0, th, bh, voiceH = 0, btnH = (int)S(36);
             bool hasLink = false, linkRow = false;
             using (Bitmap tmp = new Bitmap(1, 1))
             using (Graphics mg = Graphics.FromImage(tmp))
             {
-                if (b.Counter != null || b.VoiceIcon) headH = (int)S(24);
+                if (b.Counter != null || b.VoiceIcon || b.VoiceRow) headH = (int)S(24);
                 th = Measure(mg, b.Title, tf, iw);
                 bh = Measure(mg, b.Body, bf, iw);
                 // בועה צרה (חלון קטן, אנגלית): הקישור ״יציאה״ יורד לשורה משלו במקום להידחס על הכפתורים
@@ -595,6 +595,28 @@ namespace SubtitleStudio
                             ic.Inflate(-S(6), -S(6));
                             Icons.Draw(g, VoiceOn ? Ico.Speaker : Ico.SpeakerOff, ic, VoiceOn ? Theme.Accent : Theme.TextDim);
                             hits.Add(new Hit(vr, "voice", "i"));
+                        }
+                        if (b.VoiceRow)
+                        {
+                            // בנימין (6.12): ״לא יותר מסימון קטן בצד״ - הקול של ווינדוס רובוטי, ההצעה לא צריכה לבלוט
+                            string label = Lang.T("הקראה בקול");
+                            float box = S(15), lw = TextW(g, label, Theme.Small);
+                            RectangleF vr = Lead(w, new RectangleF(P - S(6), y - S(2), box + lw + S(20), S(26)));
+                            bool hot = _hover == "voice";
+                            if (hot) Theme.FillRound(g, vr, S(7), Theme.Hover);
+                            float bx = Lang.Rtl ? vr.Right - S(6) - box : vr.Left + S(6);
+                            RectangleF br = new RectangleF(bx, vr.Y + (vr.Height - box) / 2f, box, box);
+                            if (VoiceOn)
+                            {
+                                Theme.FillRound(g, br, S(4), Theme.Accent);
+                                RectangleF ck = br; ck.Inflate(-S(2), -S(2));
+                                Icons.Draw(g, Ico.Check, ck, Color.White, 2.2f);
+                            }
+                            else Theme.DrawRound(g, br, S(4), hot ? Theme.Text : Theme.TextDim, 1.3f);
+                            RectangleF lr = Lang.Rtl ? new RectangleF(vr.Left + S(4), vr.Y, br.Left - vr.Left - S(8), vr.Height)
+                                                     : new RectangleF(br.Right + S(4), vr.Y, vr.Right - br.Right - S(8), vr.Height);
+                            Theme.Str(g, label, Theme.Small, hot ? Theme.Text : Theme.TextDim, lr, Lang.Rtl ? Theme.SfRtl : Theme.SfNear);
+                            hits.Add(new Hit(vr, "voice", "v"));
                         }
                         y += headH + S(6);
                     }

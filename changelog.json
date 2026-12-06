@@ -2,6 +2,27 @@
   "_comment": "יומן שינויים קריא-למכונה. כל פריט מתויג major/feature/fix, וכך אפשר לנסח תקציר שמתקצר ככל שהקפיצה גדולה יותר. נקרא ע\"י Updater.Changelog דרך raw.githubusercontent.com. סדר יורד.",
   "versions": [
     {
+      "v": "0.8.52",
+      "date": "2026-12-06",
+      "items": [
+        {
+          "t": "major",
+          "s": "גלאי פנים חדש בטשטוש וצנזורה: מוצא הרבה יותר פנים, גם קטנות ורחוקות, עוקב אחריהן מקרוב יותר, ולא ממשיך אזור אחרי חיתוך סצנה. הטשטוש לפי גודל הפנים, בעיגול רך",
+          "en": "A new face detector in Blur and censor: it finds many more faces, small and distant ones too, follows them more closely, and does not carry an area past a scene cut. The blur matches the size of the face, in a soft oval"
+        },
+        {
+          "t": "feature",
+          "s": "טשטוש וצנזורה: אפשרות חדשה - רק כשיש טקסט בווידאו. הטשטוש נדלק לבד כשטקסט צרוב מופיע באזור שלו, ונכבה כשהוא נעלם",
+          "en": "Blur and censor: a new option - only while there is text in the video. The blur turns on by itself when burned-in text appears in its area, and off when it goes"
+        },
+        {
+          "t": "fix",
+          "s": "ציר הזמן: השם של פס הכתוביות הציץ מאחורי הבלוק האחרון",
+          "en": "Timeline: the name of the subtitle lane peeked out from behind the last block"
+        }
+      ]
+    },
+    {
       "v": "0.8.51",
       "date": "2026-12-04",
       "items": [

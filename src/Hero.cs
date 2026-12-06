@@ -120,7 +120,15 @@ namespace SubtitleStudio
 
         /// <summary>לסיור המודרך: אזור הגרירה, וכפתור בפינה (0 = עזרה) - בקואורדינטות של הפאנל.</summary>
         internal RectangleF ZoneRect { get { return Zone(); } }
-        internal RectangleF LinkRect(int i) { return i >= 0 && i < _links.Length ? _links[i] : RectangleF.Empty; }
+        /// <remarks>מחושב, לא מהציור האחרון: מיד אחרי שמסך הפתיחה חוזר (סגירת הדוגמה) הוא עוד לא צויר.</remarks>
+        internal RectangleF LinkRect(int i) { return i >= 0 && i < _links.Length ? LinkGeom(i, Theme.S(14)) : RectangleF.Empty; }
+
+        /// <summary>המקום של כפתור הפינה ה-<paramref name="i"/> (``DrawLinks``).</summary>
+        private RectangleF LinkGeom(int i, float y)
+        {
+            float d = Theme.S(38), gap = Theme.S(6);
+            return Theme.Mir(new RectangleF(0, 0, Width, Height), new RectangleF(Theme.S(18) + i * (d + gap), y - Theme.S(6), d, d));
+        }
 
         private float StepsTop { get { return Zone().Bottom + Theme.S(24); } }
         private float RecentTop { get { return StepsTop + StepsH + Theme.S(26); } }
@@ -360,7 +368,7 @@ namespace SubtitleStudio
             float x = Theme.S(18);
             for (int i = 0; i < icons.Length; i++)
             {
-                RectangleF r = Theme.Mir(new RectangleF(0, 0, Width, Height), new RectangleF(x, y - Theme.S(6), d, d));
+                RectangleF r = LinkGeom(i, y);
                 _links[i] = r;
                 float hot = _linkHot[i].Eased;
                 float rad = Theme.S(11);

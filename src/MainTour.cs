@@ -75,7 +75,7 @@ namespace SubtitleStudio
             _tour.VoiceOn = Settings.TourVoice && TourVoice.Available;
             _tour.Clicked += TourClicked;
             LocationChanged += TourFollow;
-            SizeChanged += TourFollow;
+            ClientSizeChanged += TourFollow;     // אחרי ה-DoLayout של החלון (נרשם בבנאי, לפני)
             _tour.Begin();
             ShowTourStop();
             _tourWatch = new Timer();
@@ -231,7 +231,7 @@ namespace SubtitleStudio
             _tour = null;
             if (_tourWatch != null) { _tourWatch.Stop(); _tourWatch.Dispose(); _tourWatch = null; }
             LocationChanged -= TourFollow;
-            SizeChanged -= TourFollow;
+            ClientSizeChanged -= TourFollow;
             TourVoice.Stop();
             CloseTourDemo();
             t.FadeOut(null);
@@ -245,6 +245,8 @@ namespace SubtitleStudio
             TourOverlay t = _tour;
             _tour = null;
             if (_tourWatch != null) { _tourWatch.Stop(); _tourWatch.Dispose(); _tourWatch = null; }
+            LocationChanged -= TourFollow;
+            ClientSizeChanged -= TourFollow;
             TourVoice.Stop();
             CloseTourDemo();
             try { t.Close(); t.Dispose(); }

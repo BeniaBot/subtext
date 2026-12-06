@@ -78,7 +78,11 @@ function Shot($m, $file) {
     $t = P $m 'Tour'
     $cs = $m.ClientSize
     $bmp = New-Object Drawing.Bitmap $cs.Width, $cs.Height
+    # החלון עצמו בלי היומנים: ברשימה ובציר כתובית ארוכה נחתכת ב״...״ בכוונה (main-shot.ps1) - כאן נבדקת הבועה
+    $c0 = $themeT.GetField('ClipLog', $ST).GetValue($null); $b0 = $themeT.GetField('BidiLog', $ST).GetValue($null)
+    Logs-Off
     $m.DrawToBitmap($bmp, (New-Object Drawing.Rectangle 0, 0, $cs.Width, $cs.Height))
+    $themeT.GetField('ClipLog', $ST).SetValue($null, $c0); $themeT.GetField('BidiLog', $ST).SetValue($null, $b0)
     if ($t -and (P $t 'LastFrame')) { $lf = P $t 'LastFrame'; $g = [Drawing.Graphics]::FromImage($bmp); $g.DrawImage($lf, 0, 0, $lf.Width, $lf.Height); $g.Dispose() }
     $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
 }
@@ -190,7 +194,7 @@ Check 'הנגן מנגן את הדוגמה (השעון זז)' ($eng.Position -gt
 Press $m 'next'
 Check 'בתחנה ״כתובית חדשה״ החור פתוח ללחיצה' ((P (P $m 'Tour') 'HoleLive')) ''
 Call $m 'Seek' @([long]1000) | Out-Null
-(F $m '_addCueBtn').PerformClick()
+Call $m 'NewCueAtPlayhead' @() | Out-Null     # מה שהכפתור עושה
 Pump 30
 Check '״כתובית חדשה״ בדוגמה מוסיפה כתובית' ($doc.Cues.Count -eq 11 -and $doc.Dirty) "$($doc.Cues.Count)"
 $before = @(Get-ChildItem $autoDir -Filter '*.subtext' -ErrorAction SilentlyContinue).Count
@@ -204,6 +208,9 @@ Check 'Ctrl+N עובד בדוגמה' (-not (Key $m 'Control, N')) ''
 Check 'F5 לא פועל באמצע הסיור' (Key $m 'F5') ''
 $at = P $m 'TourAt'
 $fwd = if ($Lang -eq 'en') { 'Right' } else { 'Left' }; $back = if ($Lang -eq 'en') { 'Left' } else { 'Right' }
+# ״כתובית חדשה״ שם את הסמן בתיבת הטקסט - שם החיצים מזיזים את הסמן, לא את הסיור (נבדק כאן)
+Check 'בתיבת הטקסט החיצים לא מזיזים את הסיור' (-not (Key $m $fwd) -and (P $m 'TourAt') -eq $at -or -not [bool](P $m 'InTextBox')) ''
+$m.ActiveControl = (F $m '_list'); Pump 10
 [void](Key $m $fwd); Pump 20
 Check "החץ בכיוון הקריאה ($fwd) - הבא" ((P $m 'TourAt') -eq $at + 1) "$at -> $(P $m 'TourAt')"
 [void](Key $m $back); Pump 20

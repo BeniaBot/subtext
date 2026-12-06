@@ -463,15 +463,24 @@ namespace SubtitleStudio
         {
             if (_bubble == null) return;
             Size cs = _main.ClientSize;
-            int w = (int)Math.Min(S(372), cs.Width - S(28));
-            List<Hit> hits;
-            Bitmap b = RenderBubble(_bubble, w, out hits);
-            if (_bub != null) _bub.Dispose();
-            _bub = b;
-            _hits = hits;
-            PointF[] arrow;
-            _bubRect = Place(hole, b.Size, cs, out arrow);
-            _arrow = arrow;
+            // אין מקום מסביב למסומן (חלון קטן) - קודם בועה צרה יותר, ורק אם גם היא לא נכנסת - בתוך המסומן
+            float[] widths = new float[] { S(372), S(310), S(260) };
+            for (int i = 0; i < widths.Length; i++)
+            {
+                int w = (int)Math.Min(widths[i], cs.Width - S(28));
+                List<Hit> hits;
+                Bitmap b = RenderBubble(_bubble, w, out hits);
+                PointF[] arrow;
+                RectangleF r = Place(hole, b.Size, cs, out arrow);
+                bool last = i == widths.Length - 1 || hole.IsEmpty || arrow != null;
+                if (!last) { b.Dispose(); continue; }
+                if (_bub != null) _bub.Dispose();
+                _bub = b;
+                _hits = hits;
+                _bubRect = r;
+                _arrow = arrow;
+                return;
+            }
         }
 
         private RectangleF Place(RectangleF t, Size bs, Size cs, out PointF[] arrow)

@@ -761,12 +761,12 @@ $ai = [Activator]::CreateInstance((T 'AiRunDlg'), (Pack $tl50 'עברית' ''))
 [void]$ai.Handle
 $ai.GetType().GetMethod('Start', $IF).Invoke($ai, @())
 $sw = [Diagnostics.Stopwatch]::StartNew()
-while ($sw.Elapsed.TotalSeconds -lt 40 -and $ai.GetType().GetField('Translated').GetValue($ai) -eq $null -and $ai.GetType().GetField('StoppedAt').GetValue($ai) -lt 0 -and [string]::IsNullOrEmpty($ai.GetType().GetField('Error').GetValue($ai))) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+while ($sw.Elapsed.TotalSeconds -lt 40 -and $null -eq $ai.GetType().GetField('Translated').GetValue($ai) -and $ai.GetType().GetField('StoppedAt').GetValue($ai) -lt 0 -and [string]::IsNullOrEmpty($ai.GetType().GetField('Error').GetValue($ai))) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
 for ($q = 0; $q -lt 10; $q++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
 StopServer $s
 $aiT2.GetField('EndpointRoot', $SF).SetValue($null, $oldRoot2); $aiT2.GetField('Key', $SF).SetValue($null, $oldKey2)
 $trd = $ai.GetType().GetField('Translated').GetValue($ai); $sat = $ai.GetType().GetField('StoppedAt').GetValue($ai); $er = $ai.GetType().GetField('Error').GetValue($ai)
-Check 'תרגום שנעצר באמצע: 40 מתורגמות נשמרות, 10 נשארות במקור, ונאמר איפה ולמה' ($sat -eq 40 -and $trd -ne $null -and $trd.Count -eq 50 -and $trd[39] -eq 'שורה 39' -and $trd[40] -eq 'line 40' -and ('' + $er).Contains('Bad request')) ("stoppedAt=$sat count=" + $(if ($trd) { $trd.Count }) + " err=$er")
+Check 'תרגום שנעצר באמצע: 40 מתורגמות נשמרות, 10 נשארות במקור, ונאמר איפה ולמה' ($sat -eq 40 -and $null -ne $trd -and $trd.Count -eq 50 -and $trd[39] -eq 'שורה 39' -and $trd[40] -eq 'line 40' -and ('' + $er).Contains('Bad request')) ("stoppedAt=$sat count=" + $(if ($trd) { $trd.Count }) + " err=$er")
 $ai.Dispose()
 # **קיצור דרך חלון התרגום** (0.8.23): כתובית שמהירה מדי גם עם כל הזמן שיש לה (2 שניות, הבאה צמודה) - בקשה שנייה, והקצרה נכנסת
 $tl3 = [Activator]::CreateInstance([Collections.Generic.List``1].MakeGenericType($cueT))
@@ -779,12 +779,12 @@ $ai = [Activator]::CreateInstance((T 'AiRunDlg'), (Pack $tl3 'עברית' ''))
 [void]$ai.Handle
 $ai.GetType().GetMethod('Start', $IF).Invoke($ai, @())
 $sw = [Diagnostics.Stopwatch]::StartNew()
-while ($sw.Elapsed.TotalSeconds -lt 40 -and $ai.GetType().GetField('Translated').GetValue($ai) -eq $null -and [string]::IsNullOrEmpty($ai.GetType().GetField('Error').GetValue($ai))) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+while ($sw.Elapsed.TotalSeconds -lt 40 -and $null -eq $ai.GetType().GetField('Translated').GetValue($ai) -and [string]::IsNullOrEmpty($ai.GetType().GetField('Error').GetValue($ai))) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
 for ($q = 0; $q -lt 40; $q++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
 StopServer $s
 $aiT2.GetField('EndpointRoot', $SF).SetValue($null, $oldRoot2); $aiT2.GetField('Key', $SF).SetValue($null, $oldKey2)
 $trd = $ai.GetType().GetField('Translated').GetValue($ai); $cnd = $ai.GetType().GetField('Condensed').GetValue($ai)
-Check 'תרגום: כתובית מהירה מדי גם עם כל הזמן שיש לה - מתקצרת בבקשה שנייה, והשאר לא' ($trd -ne $null -and $trd[0] -eq $shortHe -and $trd[1] -eq 'כן.' -and $cnd -eq 1) ("condensed=$cnd first=" + $(if ($trd) { $trd[0] }))
+Check 'תרגום: כתובית מהירה מדי גם עם כל הזמן שיש לה - מתקצרת בבקשה שנייה, והשאר לא' ($null -ne $trd -and $trd[0] -eq $shortHe -and $trd[1] -eq 'כן.' -and $cnd -eq 1) ("condensed=$cnd first=" + $(if ($trd) { $trd[0] }))
 $ai.Dispose()
 # חלון התמלול (0.8.5): ״המפתח שכבר יש לכם״ רק למי שיש; והרקע מהתמלול הקודם של אותו סרט כבר בשדה
 $mi0 = [Activator]::CreateInstance((T 'MediaInfo')); $mi0.DurationSec = 60

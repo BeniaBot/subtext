@@ -10,7 +10,7 @@
 #
 # הכול על קובץ הגדרות זמני (Settings.FileOverride) - ההגדרות של המשתמש לא נגעות.
 #   test-tour.ps1 [-Lang en] [-Scale 1.5]
-param([string]$Lang = 'he', [double]$Scale = 0)
+param([string]$Lang = 'he', [double]$Scale = 0, [switch]$Light)
 $ErrorActionPreference = 'Stop'
 $env:SUBSTUDIO_TEST = '1'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -42,6 +42,9 @@ $S.GetField('FileOverride', $ST).SetValue($null, [string]$ini)
 $realIni = Join-Path $env:APPDATA 'SubtitleStudio\settings.ini'
 $realHash = if (Test-Path $realIni) { (Get-FileHash $realIni).Hash } else { '' }
 function SetS($n, $v) { $S.GetField($n, $ST).SetValue($null, $v) }
+# הערכה הבהירה (-Light): התמונות בשם tour-<שפה>-light-...
+(TY 'Theme').GetField('Dark', $ST).SetValue($null, (-not $Light))
+$look = $(if ($Light) { "$Lang-light" } else { $Lang })
 function GetS($n) { return $S.GetField($n, $ST).GetValue($null) }
 function DiskVal($name) { if (-not (Test-Path $ini)) { return '' }; $l = Get-Content $ini -Encoding UTF8 | Where-Object { $_ -like "$name=*" }; if ($l) { return ([string]$l).Substring($name.Length + 1) } else { return '' } }
 SetS 'TourOffered' $false; SetS 'TourStep' 0; SetS 'TourVoice' $false
@@ -50,7 +53,7 @@ $recent.Clear(); $recent.Add('C:\nowhere\lecture.mp4')
 
 $shots = Join-Path $env:TEMP 'ss-shots'
 New-Item -ItemType Directory -Force $shots | Out-Null
-Get-ChildItem $shots -Filter ("tour-$Lang-*.png") -ErrorAction SilentlyContinue | Remove-Item -Force
+Get-ChildItem $shots -Filter ("tour-$look-*.png") -ErrorAction SilentlyContinue | Remove-Item -Force
 
 function Pump([int]$ms) { $sw = [Diagnostics.Stopwatch]::StartNew(); do { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 10 } while ($sw.ElapsedMilliseconds -lt $ms) }
 function F($m, $n) { return $m.GetType().GetField($n, $IN).GetValue($m) }
@@ -152,7 +155,7 @@ foreach ($sz in $sizes) {
     $t = P $m 'Tour'
     Check "$tag בפתיחה: הכול מוחשך, הבועה באמצע, ״מתחילים״ ו״לא עכשיו״" ((F $t 'HoleNow').IsEmpty -and (Ids $m) -eq 'start,later' -or (Ids $m) -eq 'voice,start,later') (Ids $m)
     $probs = @(StopProblems $m $tag)
-    Shot $m (Join-Path $shots ("tour-$Lang-$($sz[0])-00-welcome.png"))
+    Shot $m (Join-Path $shots ("tour-$look-$($sz[0])-00-welcome.png"))
     Press $m 'start'
     $live = @(); $demoAt = @()
     for ($i = 1; $i -lt $n; $i++) {
@@ -160,7 +163,7 @@ foreach ($sz in $sizes) {
         $probs += @(StopProblems $m $tag)
         if ((P $t 'HoleLive')) { $live += $stops[$i].Id }
         if (P $m 'TourDemoOpen') { $demoAt += $i }
-        Shot $m (Join-Path $shots ("tour-$Lang-$($sz[0])-{0:00}-{1}.png" -f $i, $stops[$i].Id))
+        Shot $m (Join-Path $shots ("tour-$look-$($sz[0])-{0:00}-{1}.png" -f $i, $stops[$i].Id))
         if ($i -lt $n - 1) { Press $m 'next' }
     }
     Logs-Off
@@ -314,7 +317,7 @@ for ($i = 1; $i -lt 11; $i++) {
     $probs += @(StopProblems $m 'file')
     if ((P (P $m 'Tour') 'HoleLive')) { $live++ }
     if (P $m 'TourDemoOpen') { $probs += "file/${i}: נפתח קובץ דוגמה" }
-    Shot $m (Join-Path $shots ("tour-$Lang-file-{0:00}-{1}.png" -f $i, $stops[$i].Id))
+    Shot $m (Join-Path $shots ("tour-$look-file-{0:00}-{1}.png" -f $i, $stops[$i].Id))
     if ($i -lt 10) { Press $m 'next' }
 }
 Logs-Off
@@ -337,7 +340,7 @@ $S.GetField('FileOverride', $ST).SetValue($null, $null)
 $realHash2 = if (Test-Path $realIni) { (Get-FileHash $realIni).Hash } else { '' }
 Check 'ההגדרות האמיתיות של המשתמש לא נגעו' ($realHash -eq $realHash2) ''
 try { Remove-Item -Recurse -Force $work } catch { }
-Write-Host ("  shots: " + $shots + "\tour-$Lang-*.png")
+Write-Host ("  shots: " + $shots + "\tour-$look-*.png")
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $pass, $fail)
 if ($fail -gt 0) { exit 1 }

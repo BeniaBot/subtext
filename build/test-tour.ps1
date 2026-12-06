@@ -77,11 +77,17 @@ function CloseMain($m) { try { $m.Close() } catch { }; try { $m.Dispose() } catc
 function Shot($m, $file) {
     $t = P $m 'Tour'
     $cs = $m.ClientSize
-    $bmp = New-Object Drawing.Bitmap $cs.Width, $cs.Height
+    # DrawToBitmap מצייר את כל החלון, עם שורת הכותרת והמסגרת - חותכים את אזור הלקוח, שעליו יושבת השכבה
+    $full = New-Object Drawing.Bitmap $m.Width, $m.Height
     # החלון עצמו בלי היומנים: ברשימה ובציר כתובית ארוכה נחתכת ב״...״ בכוונה (main-shot.ps1) - כאן נבדקת הבועה
     $c0 = $themeT.GetField('ClipLog', $ST).GetValue($null); $b0 = $themeT.GetField('BidiLog', $ST).GetValue($null)
     Logs-Off
-    $m.DrawToBitmap($bmp, (New-Object Drawing.Rectangle 0, 0, $cs.Width, $cs.Height))
+    $m.DrawToBitmap($full, (New-Object Drawing.Rectangle 0, 0, $m.Width, $m.Height))
+    $bx = [int][Math]::Floor(($m.Width - $cs.Width) / 2); $by = [Math]::Max(0, $m.Height - $cs.Height - $bx)
+    $bmp = New-Object Drawing.Bitmap $cs.Width, $cs.Height
+    $g0 = [Drawing.Graphics]::FromImage($bmp)
+    $g0.DrawImage($full, (New-Object Drawing.Rectangle 0, 0, $cs.Width, $cs.Height), (New-Object Drawing.Rectangle $bx, $by, $cs.Width, $cs.Height), [Drawing.GraphicsUnit]::Pixel)
+    $g0.Dispose(); $full.Dispose()
     $themeT.GetField('ClipLog', $ST).SetValue($null, $c0); $themeT.GetField('BidiLog', $ST).SetValue($null, $b0)
     if ($t -and (P $t 'LastFrame')) { $lf = P $t 'LastFrame'; $g = [Drawing.Graphics]::FromImage($bmp); $g.DrawImage($lf, 0, 0, $lf.Width, $lf.Height); $g.Dispose() }
     $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
@@ -106,6 +112,12 @@ function StopProblems($m, $label) {
     if ($id -ne 'welcome') {
         if ($target.IsEmpty) { $bad += "$label/${id}: אין מה לסמן" }
         elseif (-not (RectIn $target $cs.Width $cs.Height 2)) { $bad += "$label/${id}: המסומן מחוץ לחלון $target" }
+    }
+    # החור יושב בדיוק על המסומן (עם השוליים של Pad) - לא על מקום ישן מלפני פריסה מחדש
+    if ($id -ne 'welcome' -and -not $target.IsEmpty) {
+        $pt = $target; $pd = [float][Math]::Round(6 * $Scale); $pt.Inflate($pd, $pd)
+        if ([Math]::Abs($hole.X - $pt.X) -gt 1 -or [Math]::Abs($hole.Y - $pt.Y) -gt 1 -or [Math]::Abs($hole.Width - $pt.Width) -gt 1 -or [Math]::Abs($hole.Height - $pt.Height) -gt 1) {
+            $bad += "$label/${id}: החור $hole לא על המסומן $pt" }
     }
     if ($bub.IsEmpty -or -not (RectIn $bub $cs.Width $cs.Height 0)) { $bad += "$label/${id}: הבועה מחוץ לחלון $bub" }
     # בתוך המסומן מותר רק כשאין מקום מסביב: מסומן שתופס כמעט את כל הגובה או הרוחב

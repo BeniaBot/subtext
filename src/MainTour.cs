@@ -108,9 +108,10 @@ namespace SubtitleStudio
             if (st.Id == "welcome")
             {
                 b.Body = _tourFromHero
-                    ? Lang.T("בערך דקה: איך פותחים קובץ, מוסיפים כתוביות ויוצרים וידאו חדש. נעבוד על קובץ לדוגמה - שום דבר אצלכם לא ישתנה. אפשר לצאת בכל שלב.")
-                    : Lang.T("בערך דקה: איך מוסיפים כתוביות ויוצרים וידאו חדש. נעבור על המסך שפתוח עכשיו, בלי לשנות בו כלום. אפשר לצאת בכל שלב.");
+                    ? Lang.T("בערך דקה: איך פותחים קובץ, מוסיפים כתוביות ויוצרים וידאו חדש.\nנעבוד על קובץ לדוגמה - שום דבר אצלכם לא ישתנה.\nאפשר לצאת בכל שלב.")
+                    : Lang.T("בערך דקה: איך מוסיפים כתוביות ויוצרים וידאו חדש.\nנעבור על המסך שפתוח עכשיו, בלי לשנות בו כלום.\nאפשר לצאת בכל שלב.");
                 b.VoiceRow = TourVoice.Available;
+                b.Hero = true;
                 if (TourCanResume)
                 {
                     b.Add("resume", Lang.T("להמשיך מאיפה שעצרתי"), "p");
@@ -126,6 +127,8 @@ namespace SubtitleStudio
             }
             b.Body = st.Body;
             b.Counter = Lang.F("{0} מתוך {1}", i, _tourStops.Count - 1);
+            b.Step = i;
+            b.Steps = _tourStops.Count - 1;
             b.VoiceIcon = TourVoice.Available;
             bool last = i == _tourStops.Count - 1;
             b.Add("next", last ? Lang.T("סיום") : Lang.T("הבא"), "p");

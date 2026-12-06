@@ -335,20 +335,27 @@ namespace SubtitleStudio
                 using (Graphics g = Graphics.FromImage(b))
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;
-                    using (LinearGradientBrush lg = new LinearGradientBrush(new Rectangle(0, 0, 64, 64),
-                        Color.FromArgb(0x4C, 0x8D, 0xFF), Color.FromArgb(0xA9, 0x7B, 0xFF), 45f))
-                    using (GraphicsPath p = Theme.RoundRect(new RectangleF(2, 2, 60, 60), 14))
-                        g.FillPath(lg, p);
-                    using (SolidBrush w = new SolidBrush(Color.White))
-                    {
-                        using (GraphicsPath p = Theme.RoundRect(new RectangleF(12, 38, 40, 7), 3.5f)) g.FillPath(w, p);
-                        using (GraphicsPath p = Theme.RoundRect(new RectangleF(20, 49, 24, 7), 3.5f)) g.FillPath(w, p);
-                        g.FillPolygon(w, new PointF[] { new PointF(25, 11), new PointF(43, 22), new PointF(25, 33) });
-                    }
+                    Draw(g, new RectangleF(0, 0, 64, 64));
                 }
                 IntPtr h = b.GetHicon();
                 try { return (Icon)Icon.FromHandle(h).Clone(); }   // עותק מנוהל
                 finally { Native.DestroyIcon(h); }                 // וההנדל משוחרר
+            }
+        }
+
+        /// <summary>האייקון בכל גודל (``box`` = הריבוע של 64 שלו, כולל השוליים) - גם הסמל בכרטיס הפתיחה של הסיור.</summary>
+        public static void Draw(Graphics g, RectangleF box)
+        {
+            float k = box.Width / 64f, x = box.X, y = box.Y;
+            using (LinearGradientBrush lg = new LinearGradientBrush(box,
+                Color.FromArgb(0x4C, 0x8D, 0xFF), Color.FromArgb(0xA9, 0x7B, 0xFF), 45f))
+            using (GraphicsPath p = Theme.RoundRect(new RectangleF(x + 2 * k, y + 2 * k, 60 * k, 60 * k), 14 * k))
+                g.FillPath(lg, p);
+            using (SolidBrush w = new SolidBrush(Color.White))
+            {
+                using (GraphicsPath p = Theme.RoundRect(new RectangleF(x + 12 * k, y + 38 * k, 40 * k, 7 * k), 3.5f * k)) g.FillPath(w, p);
+                using (GraphicsPath p = Theme.RoundRect(new RectangleF(x + 20 * k, y + 49 * k, 24 * k, 7 * k), 3.5f * k)) g.FillPath(w, p);
+                g.FillPolygon(w, new PointF[] { new PointF(x + 25 * k, y + 11 * k), new PointF(x + 43 * k, y + 22 * k), new PointF(x + 25 * k, y + 33 * k) });
             }
         }
     }

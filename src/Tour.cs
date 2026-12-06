@@ -25,6 +25,10 @@ namespace SubtitleStudio
     internal sealed class TourBubble
     {
         public string Title = "", Body = "", Counter;
+        /// <summary>התחנה ומספר התחנות - פס ההתקדמות (נקודות) ליד ״3 מתוך 10״.</summary>
+        public int Step, Steps;
+        /// <summary>כרטיס הפתיחה (״השער״ - בנימין, 6.12: ״מודרני, מקצועי, מרשים ויוקרתי״): הסמל של התוכנה, הכול ממורכז, הילה מאחור.</summary>
+        public bool Hero;
         /// <summary>שורת ״הקראה בקול״ עם מתג - במסך הכניסה (בנימין: ״בברירת מחדל... בלי קול, אבל תופיע שם אפשרות להדליק״).</summary>
         public bool VoiceRow;
         /// <summary>רמקול קטן בפינה - להדליק ולכבות באמצע.</summary>
@@ -288,6 +292,8 @@ namespace SubtitleStudio
         private Bitmap _bub, _bubOld;
         private RectangleF _bubRect, _bubRectOld;
         private PointF[] _arrow, _arrowOld;
+        private bool _heroOld, _haloDark;
+        private Bitmap _halo;
         private List<Hit> _hits = new List<Hit>();
         private string _hover;
         private Action _afterClose;
@@ -365,7 +371,7 @@ namespace SubtitleStudio
         public void Go(RectangleF target, TourBubble bubble, bool live)
         {
             RectangleF from = CurrentHole();
-            if (_bub != null && !Anim.Off) { if (_bubOld != null) _bubOld.Dispose(); _bubOld = _bub; _bubRectOld = _bubRect; _arrowOld = _arrow; }
+            if (_bub != null && !Anim.Off) { if (_bubOld != null) _bubOld.Dispose(); _bubOld = _bub; _bubRectOld = _bubRect; _arrowOld = _arrow; _heroOld = _bubble != null && _bubble.Hero; }
             else if (_bub != null) _bub.Dispose();
             _bub = null;
             _holeFrom = from;
@@ -464,7 +470,7 @@ namespace SubtitleStudio
             if (_bubble == null) return;
             Size cs = _main.ClientSize;
             // אין מקום מסביב למסומן (חלון קטן) - קודם בועה צרה יותר, ורק אם גם היא לא נכנסת - בתוך המסומן
-            float[] widths = new float[] { S(372), S(310), S(260) };
+            float[] widths = _bubble.Hero ? new float[] { S(440), S(372), S(310) } : new float[] { S(372), S(310), S(260) };
             for (int i = 0; i < widths.Length; i++)
             {
                 int w = (int)Math.Min(widths[i], cs.Width - S(28));
@@ -548,44 +554,82 @@ namespace SubtitleStudio
         /// <summary>מלבן בקואורדינטות של ״עברית״ (משמאל לימין על המסך) ← המקום האמיתי: באנגלית הכול מתהפך.</summary>
         private static RectangleF Lead(float w, RectangleF r) { return Lang.Rtl ? r : new RectangleF(w - r.Right, r.Y, r.Width, r.Height); }
 
+        // ---- המשטח של הבועה: מעבר עדין מלמעלה למטה, וקו מתאר שמואר למעלה (כמו `Surface.Raised` של הכפתורים) ----
+        private static Color BubbleTop { get { return Theme.Dark ? Theme.Mix(Theme.Panel, Color.White, 0.045f) : Theme.Panel; } }
+        private static Color BubbleBottom { get { return Theme.Dark ? Theme.Mix(Theme.Panel, Color.Black, 0.12f) : Theme.Mix(Theme.Panel, Color.Black, 0.03f); } }
+        private static Color RimTop { get { return Theme.Dark ? Color.FromArgb(38, 255, 255, 255) : Color.FromArgb(22, 0, 0, 0); } }
+        private static Color RimBottom { get { return Theme.Dark ? Color.FromArgb(12, 255, 255, 255) : Color.FromArgb(46, 0, 0, 0); } }
+        private static float Radius { get { return S(16); } }
+
+        private static float BtnW(Graphics g, string text, Font f, bool hero)
+        {
+            return Math.Max(S(hero ? 116 : 88), TextW(g, text, f) + S(hero ? 44 : 30));
+        }
+
+        private static StringFormat WrapCenter()
+        {
+            StringFormat f = new StringFormat(Theme.SfCenter);
+            f.FormatFlags &= ~StringFormatFlags.NoWrap;
+            f.LineAlignment = StringAlignment.Near;
+            f.Trimming = StringTrimming.None;
+            return f;
+        }
+
         private Bitmap RenderBubble(TourBubble b, int w, out List<Hit> hits)
         {
             hits = new List<Hit>();
-            int P = (int)S(18);
+            bool hero = b.Hero;
+            int P = (int)S(hero ? 26 : 18);
             int iw = w - 2 * P;
-            Font tf = Theme.F(12.5f, FontStyle.Bold), bf = Theme.Ui, sf = Theme.SmallBold, btnF = Theme.UiBold;
-            int headH = 0, th, bh, voiceH = 0, btnH = (int)S(36);
+            Font tf = hero ? Theme.F(15.5f, FontStyle.Bold) : Theme.F(12.5f, FontStyle.Bold), bf = Theme.Ui, sf = Theme.SmallBold, btnF = Theme.UiBold;
+            int headH = 0, th, bh, btnH = (int)S(hero ? 40 : 36), bodyW = iw;
+            int emblem = hero ? (int)S(58) : 0, emblemTop = 0;
             bool hasLink = false, linkRow = false;
+            string voiceLabel = Lang.T("הקראה בקול");
             using (Bitmap tmp = new Bitmap(1, 1))
             using (Graphics mg = Graphics.FromImage(tmp))
             {
                 if (b.Counter != null || b.VoiceIcon || b.VoiceRow) headH = (int)S(24);
                 th = Measure(mg, b.Title, tf, iw);
                 bh = Measure(mg, b.Body, bf, iw);
-                // בועה צרה (חלון קטן, אנגלית): הקישור ״יציאה״ יורד לשורה משלו במקום להידחס על הכפתורים
+                // בכרטיס הפתיחה (ממורכז) - שורות מאוזנות: הרוחב הצר ביותר שעדיין נותן אותו מספר שורות (בלי מילה יתומה בסוף)
+                if (hero && bh > 0)
+                    for (int tw = iw - (int)S(8); tw > iw * 0.6f; tw -= (int)S(8))
+                    {
+                        if (Measure(mg, b.Body, bf, tw) != bh) break;
+                        bodyW = tw;
+                    }
+                // בועה צרה (חלון קטן, אנגלית): הקישור ״יציאה״ יורד לשורה משלו במקום להידחס על הכפתורים; בכרטיס הפתיחה - תמיד שורה משלו
                 float need = 0;
                 foreach (string[] bt in b.Buttons)
                     if (bt[2] == "l") { need += TextW(mg, bt[1], Theme.Ui) + S(16) + S(12); hasLink = true; }
-                    else need += Math.Max(S(88), TextW(mg, bt[1], btnF) + S(30)) + S(8);
-                linkRow = hasLink && need > iw + S(8);
+                    else need += BtnW(mg, bt[1], btnF, hero) + S(8);
+                linkRow = hasLink && (hero || need > iw + S(8));
+                if (hero)
+                {
+                    // הסמל באמצע, ״הקראה בקול״ בפינה - הסמל יורד מתחתיו רק כשאין מקום ביניהם
+                    float voiceW = b.VoiceRow ? TextW(mg, voiceLabel, Theme.Small) + S(15) + S(20) : 0;
+                    bool clash = b.VoiceRow && P - S(6) + voiceW + S(8) > (w - emblem) / 2f;
+                    emblemTop = (int)(clash ? S(14) + headH + S(6) : S(24));
+                }
             }
-            int h = P + (headH > 0 ? headH + (int)S(6) : 0) + th + (bh > 0 ? (int)S(8) + bh : 0) + (voiceH > 0 ? (int)S(14) + voiceH : 0)
-                    + (b.Buttons.Count > 0 ? (int)S(20) + btnH : 0) + (linkRow ? (int)S(32) : 0) + P;
+            int h = hero
+                ? emblemTop + emblem + (int)S(18) + th + (bh > 0 ? (int)S(10) + bh : 0) + (b.Buttons.Count > 0 ? (int)S(24) + btnH : 0) + (linkRow ? (int)S(34) : 0) + P
+                : P + (headH > 0 ? headH + (int)S(6) : 0) + th + (bh > 0 ? (int)S(8) + bh : 0) + (b.Buttons.Count > 0 ? (int)S(20) + btnH : 0) + (linkRow ? (int)S(32) : 0) + P;
 
-            Color bg = Theme.Panel;
             using (Bitmap content = new Bitmap(w, h, PixelFormat.Format24bppRgb))
             {
                 using (Graphics g = Graphics.FromImage(content))
                 {
-                    g.Clear(bg);
+                    using (LinearGradientBrush lg = new LinearGradientBrush(new Rectangle(0, -1, w, h + 2), BubbleTop, BubbleBottom, LinearGradientMode.Vertical))
+                        g.FillRectangle(lg, 0, 0, w, h);
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                    float y = P;
-                    StringFormat wrap = Wrap();
+                    float y = hero ? S(14) : P;
+                    StringFormat wrap = hero ? WrapCenter() : Wrap();
                     if (headH > 0)
                     {
-                        if (b.Counter != null)
-                            Theme.Str(g, b.Counter, sf, Theme.Accent, Lead(w, new RectangleF(w - P - S(200), y, S(200), headH)), Lang.Rtl ? Theme.SfRtl : Theme.SfNear);
+                        if (b.Counter != null) DrawProgress(g, b, w, P, y, headH, sf);
                         if (b.VoiceIcon)
                         {
                             RectangleF vr = Lead(w, new RectangleF(P - S(6), y - S(3), S(30), S(30)));
@@ -599,8 +643,7 @@ namespace SubtitleStudio
                         if (b.VoiceRow)
                         {
                             // בנימין (6.12): ״לא יותר מסימון קטן בצד״ - הקול של ווינדוס רובוטי, ההצעה לא צריכה לבלוט
-                            string label = Lang.T("הקראה בקול");
-                            float box = S(15), lw = TextW(g, label, Theme.Small);
+                            float box = S(15), lw = TextW(g, voiceLabel, Theme.Small);
                             RectangleF vr = Lead(w, new RectangleF(P - S(6), y - S(2), box + lw + S(20), S(26)));
                             bool hot = _hover == "voice";
                             if (hot) Theme.FillRound(g, vr, S(7), Theme.Hover);
@@ -615,67 +658,72 @@ namespace SubtitleStudio
                             else Theme.DrawRound(g, br, S(4), hot ? Theme.Text : Theme.TextDim, 1.3f);
                             RectangleF lr = Lang.Rtl ? new RectangleF(vr.Left + S(4), vr.Y, br.Left - vr.Left - S(8), vr.Height)
                                                      : new RectangleF(br.Right + S(4), vr.Y, vr.Right - br.Right - S(8), vr.Height);
-                            Theme.Str(g, label, Theme.Small, hot ? Theme.Text : Theme.TextDim, lr, Lang.Rtl ? Theme.SfRtl : Theme.SfNear);
+                            Theme.Str(g, voiceLabel, Theme.Small, hot ? Theme.Text : Theme.TextDim, lr, Lang.Rtl ? Theme.SfRtl : Theme.SfNear);
                             hits.Add(new Hit(vr, "voice", "v"));
                         }
-                        y += headH + S(6);
+                        if (!hero) y += headH + S(6);
+                    }
+                    if (hero)
+                    {
+                        // הסמל של התוכנה, עם הילה רכה בצבעים שלו
+                        RectangleF em = new RectangleF((w - emblem) / 2f, emblemTop, emblem, emblem);
+                        RectangleF halo = em;
+                        halo.Inflate(S(22), S(18));
+                        using (GraphicsPath hp = new GraphicsPath())
+                        {
+                            hp.AddEllipse(halo);
+                            using (PathGradientBrush pg = new PathGradientBrush(hp))
+                            {
+                                pg.CenterColor = Color.FromArgb(Theme.Dark ? 86 : 60, Theme.Mix(Theme.Accent, Theme.Purple, 0.4f));
+                                pg.SurroundColors = new Color[] { Color.FromArgb(0, Theme.Accent) };
+                                g.FillPath(pg, hp);
+                            }
+                        }
+                        AppIcon.Draw(g, em);
+                        y = emblemTop + emblem + S(18);
                     }
                     Theme.Str(g, b.Title, tf, Theme.Text, new RectangleF(P, y, iw, th + S(2)), wrap);
                     y += th;
                     if (bh > 0)
                     {
-                        y += S(8);
-                        Theme.Str(g, b.Body, bf, Theme.Mix(Theme.Text, Theme.TextDim, 0.35f), new RectangleF(P, y, iw, bh + S(2)), wrap);
+                        y += S(hero ? 10 : 8);
+                        Theme.Str(g, b.Body, bf, Theme.Mix(Theme.Text, Theme.TextDim, 0.35f), new RectangleF(P + (iw - bodyW) / 2f, y, bodyW, bh + S(2)), wrap);
                         y += bh;
-                    }
-                    if (voiceH > 0)
-                    {
-                        y += S(14);
-                        RectangleF row = new RectangleF(P - S(8), y, iw + S(16), voiceH);
-                        bool hot = _hover == "voice";
-                        Theme.FillRound(g, row, S(10), hot ? Theme.Hover : Theme.PanelAlt);
-                        // המתג בצד הקריאה, והתווית אחריו - כמו ״מודגש ◯״ בחלון העיצוב
-                        string label = Lang.T("הקראה בקול");
-                        RectangleF sw = Lead(w, new RectangleF(w - P - S(40), y + (voiceH - S(22)) / 2f, S(40), S(22)));
-                        Theme.FillRound(g, sw, S(11), VoiceOn ? Theme.Accent : Theme.Border);
-                        float kd = S(16);
-                        float kx = VoiceOn == Lang.Rtl ? sw.Left + S(3) : sw.Right - S(3) - kd;
-                        using (SolidBrush kb = new SolidBrush(Color.White)) g.FillEllipse(kb, kx, sw.Top + S(3), kd, kd);
-                        RectangleF lr = Lead(w, new RectangleF(P, y, iw - S(52), voiceH));
-                        Theme.Str(g, label, Theme.Ui, Theme.Text, lr, Lang.Rtl ? Theme.SfRtl : Theme.SfNear);
-                        hits.Add(new Hit(row, "voice", "v"));
-                        y += voiceH;
                     }
                     if (b.Buttons.Count > 0)
                     {
-                        y += S(20);
-                        // **הראשי משמאל** (בעברית) - כמו ``Dlg.Buttons`` בכל החלונות: ״אישור״ משמאל, ״ביטול״ מימין לו; קישור ״יציאה״ בקצה השני
-                        float x = P;
+                        y += S(hero ? 24 : 20);
+                        // **הראשי משמאל** (בעברית) - כמו ``Dlg.Buttons`` בכל החלונות: ״אישור״ משמאל, ״ביטול״ מימין לו; קישור ״יציאה״ בקצה השני.
+                        // בכרטיס הפתיחה - הקבוצה באמצע, והקישור בשורה משלו מתחתיה
+                        float gap = S(hero ? 10 : 8), total = 0;
+                        foreach (string[] bt in b.Buttons)
+                            if (bt[2] != "l") total += (total > 0 ? gap : 0) + BtnW(g, bt[1], btnF, hero);
+                        float x = hero ? (float)Math.Round((w - total) / 2f) : P;
                         foreach (string[] bt in b.Buttons)
                         {
                             if (bt[2] == "l") continue;
-                            float bw = Math.Max(S(88), TextW(g, bt[1], btnF) + S(30));
+                            float bw = BtnW(g, bt[1], btnF, hero);
                             RectangleF r = Lead(w, new RectangleF(x, y, bw, btnH));
                             bool hot = _hover == bt[0];
                             if (bt[2] == "p")
                             {
-                                Theme.FillRound(g, r, S(10), hot ? Theme.Mix(Theme.Accent, Color.White, 0.14f) : Theme.Accent);
+                                Surface.Accent(g, r, S(10), Theme.Accent, hot ? 1f : 0f, 0f);
                                 Theme.Str(g, bt[1], btnF, Color.White, r, Theme.SfCenter);
                             }
                             else
                             {
-                                Theme.FillRound(g, r, S(10), hot ? Theme.Hover : Theme.PanelAlt);
-                                Theme.DrawRound(g, r, S(10), Theme.Border, 1f);
+                                Surface.Raised(g, r, S(10), Theme.PanelAlt, hot ? 1f : 0f, 0f, 1f);
                                 Theme.Str(g, bt[1], btnF, Theme.Text, r, Theme.SfCenter);
                             }
                             hits.Add(new Hit(r, bt[0], bt[2]));
-                            x += bw + S(8);
+                            x += bw + gap;
                         }
                         foreach (string[] bt in b.Buttons)
                         {
                             if (bt[2] != "l") continue;
                             float lw = TextW(g, bt[1], Theme.Ui) + S(16);
-                            RectangleF r = Lead(w, linkRow ? new RectangleF(w - P - lw + S(8), y + btnH + S(2), lw, S(30))
+                            RectangleF r = hero ? new RectangleF((float)Math.Round((w - lw) / 2f), y + btnH + S(4), lw, S(30))
+                                         : Lead(w, linkRow ? new RectangleF(w - P - lw + S(8), y + btnH + S(2), lw, S(30))
                                                            : new RectangleF(w - P - lw + S(8), y, lw, btnH));
                             bool hot = _hover == bt[0];
                             Theme.Str(g, bt[1], Theme.Ui, hot ? Theme.Text : Theme.TextDim, r, Theme.SfCenter);
@@ -691,14 +739,46 @@ namespace SubtitleStudio
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    RectangleF all = new RectangleF(0, 0, w, h);
                     using (TextureBrush tb = new TextureBrush(content))
-                    using (GraphicsPath p = Theme.RoundRect(new RectangleF(0, 0, w, h), S(14)))
+                    using (GraphicsPath p = Theme.RoundRect(all, Radius))
+                    {
                         g.FillPath(tb, p);
-                    using (GraphicsPath p = Theme.RoundRect(new RectangleF(0.5f, 0.5f, w - 1f, h - 1f), S(14)))
-                    using (Pen pen = new Pen(Theme.Border, 1f))
-                        g.DrawPath(pen, p);
+                        if (hero)
+                        {
+                            // קו אור בצבעי הסמל לאורך השפה העליונה
+                            g.SetClip(p);
+                            using (LinearGradientBrush lg = new LinearGradientBrush(new RectangleF(-1, 0, w + 2, S(3)), Theme.Accent, Theme.Purple, LinearGradientMode.Horizontal))
+                                g.FillRectangle(lg, 0, 0, w, S(2.5));
+                            g.ResetClip();
+                        }
+                    }
+                    Surface.Rim(g, all, Radius, RimTop, RimBottom);
                 }
                 return outB;
+            }
+        }
+
+        /// <summary>״3 מתוך 10״ ונקודות ההתקדמות לפניו, בכיוון הקריאה (התחנה הנוכחית - גלולה ארוכה). בבועה צרה - רק הטקסט.</summary>
+        private void DrawProgress(Graphics g, TourBubble b, int w, int P, float y, int headH, Font sf)
+        {
+            float textW = TextW(g, b.Counter, sf) + S(8);
+            float dotW = S(7), curW = S(20), dotH = S(5), gap = S(4);
+            int n = b.Steps;
+            float dotsW = n > 1 ? (n - 1) * (dotW + gap) + curW : 0;
+            bool dots = n > 1 && b.Step >= 1 && dotsW + S(12) + textW <= w - 2 * P - S(34);
+            float xc = w - P;
+            Theme.Str(g, b.Counter, sf, dots ? Theme.TextDim : Theme.Accent, Lead(w, new RectangleF(xc - textW, y, textW, headH)), Lang.Rtl ? Theme.SfRtl : Theme.SfNear);
+            if (!dots) return;
+            xc -= textW - S(8) + S(12);
+            Color track = Theme.Dark ? Theme.Mix(BubbleTop, Color.White, 0.13f) : Theme.Mix(BubbleTop, Color.Black, 0.12f);
+            for (int k = 1; k <= n; k++)
+            {
+                float dw = k == b.Step ? curW : dotW;
+                RectangleF d = Lead(w, new RectangleF(xc - dw, y + (headH - dotH) / 2f, dw, dotH));
+                Color c = k == b.Step ? Theme.Accent : k < b.Step ? Theme.Mix(Theme.Accent, BubbleTop, 0.45f) : track;
+                Theme.FillRound(g, d, dotH / 2f, c);
+                xc -= dw + gap;
             }
         }
 
@@ -765,10 +845,11 @@ namespace SubtitleStudio
                 if (_bubOld != null && !Anim.Off)
                 {
                     float oa = 1f - Clamp01(k / 0.3f);
-                    if (oa > 0.01f) DrawBubble(g, _bubOld, _bubRectOld, _arrowOld, oa, 0);
+                    if (oa > 0.01f) { if (_heroOld) Halo(g, _bubRectOld, oa); DrawBubble(g, _bubOld, _bubRectOld, _arrowOld, oa, 0); }
                     else { _bubOld.Dispose(); _bubOld = null; }
                 }
                 float na = Anim.Off ? 1f : Clamp01((k - 0.55f) / 0.45f);
+                if (_bub != null && _bubble != null && _bubble.Hero) Halo(g, _bubRect, na);
                 if (_bub != null) DrawBubble(g, _bub, _bubRect, _arrow, na, S(8) * (1f - na));
                 BubbleNow = _bubRect;
             }
@@ -781,16 +862,80 @@ namespace SubtitleStudio
             Push(_frame, (byte)(255 * all));
         }
 
+        /// <summary>הילה רכה בצבעי הסמל מאחורי כרטיס הפתיחה - האור של ״השער״ על המסך המוחשך. **מצוירת פעם אחת עם פיזור**
+        /// (רעש של חצי דרגה באלפא): מעבר של 60 דרגות על מאות פיקסלים ב-`PathGradientBrush` יצא ״טבעות״ שנראות על הרקע הכהה.</summary>
+        private void Halo(Graphics g, RectangleF r, float alpha)
+        {
+            if (alpha <= 0.01f || r.Width < 4) return;
+            int hw = (int)(r.Width * 1.9f), hh = (int)(r.Height * 2.2f);
+            if (_halo == null || _halo.Width != hw || _halo.Height != hh || _haloDark != Theme.Dark)
+            {
+                if (_halo != null) _halo.Dispose();
+                _halo = HaloBitmap(hw, hh);
+                _haloDark = Theme.Dark;
+            }
+            Rectangle at = new Rectangle((int)Math.Round(r.X + r.Width / 2f - hw / 2f), (int)Math.Round(r.Y + r.Height / 2f - hh / 2f), hw, hh);
+            if (alpha >= 0.999f) { g.DrawImage(_halo, at); return; }
+            using (ImageAttributes ia = new ImageAttributes())
+            {
+                ColorMatrix cm = new ColorMatrix();
+                cm.Matrix33 = alpha;
+                ia.SetColorMatrix(cm);
+                g.DrawImage(_halo, at, 0, 0, hw, hh, GraphicsUnit.Pixel, ia);
+            }
+        }
+
+        private static Bitmap HaloBitmap(int w, int h)
+        {
+            Color c = Theme.Mix(Theme.Accent, Theme.Purple, 0.35f);
+            float top = Theme.Dark ? 64f : 50f;
+            int[] px = new int[w * h];
+            Random rnd = new Random(7);
+            int rgb = (c.R << 16) | (c.G << 8) | c.B;
+            for (int y = 0; y < h; y++)
+            {
+                float dy = (y + 0.5f - h / 2f) / (h / 2f);
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = (x + 0.5f - w / 2f) / (w / 2f), d = dx * dx + dy * dy;
+                    if (d >= 1f) continue;
+                    float f = 1f - (float)Math.Sqrt(d);
+                    int a = (int)Math.Floor(top * f * f + (float)rnd.NextDouble());
+                    if (a > 0) px[y * w + x] = (Math.Min(255, a) << 24) | rgb;
+                }
+            }
+            Bitmap bm = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+            BitmapData bd = bm.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+            try { for (int y = 0; y < h; y++) Marshal.Copy(px, y * w, bd.Scan0 + y * bd.Stride, w); }
+            finally { bm.UnlockBits(bd); }
+            return bm;
+        }
+
         private void DrawBubble(Graphics g, Bitmap bmp, RectangleF r, PointF[] arrow, float alpha, float dy)
         {
             if (bmp == null || alpha <= 0.01f) return;
+            // צבע החץ - מהבועה עצמה, ליד הבסיס שלו (הרקע מדורג: למעלה בהיר יותר מלמטה)
+            Color fill = Theme.Panel;
+            float edgeAt = 0.5f;
+            if (arrow != null)
+            {
+                PointF m = new PointF((arrow[1].X + arrow[2].X) / 2f, (arrow[1].Y + arrow[2].Y) / 2f);
+                float vx = m.X - arrow[0].X, vy = m.Y - arrow[0].Y, len = Math.Max(0.01f, (float)Math.Sqrt(vx * vx + vy * vy));
+                int sx = (int)Math.Round(m.X + vx / len * S(3) - r.X), sy = (int)Math.Round(m.Y + vy / len * S(3) - r.Y);
+                sx = Math.Max(0, Math.Min(bmp.Width - 1, sx));
+                sy = Math.Max(0, Math.Min(bmp.Height - 1, sy));
+                Color c = bmp.GetPixel(sx, sy);
+                if (c.A > 250) fill = Color.FromArgb(255, c);
+                edgeAt = sy / (float)Math.Max(1, bmp.Height - 1);
+            }
             r.Offset(0, dy);
-            for (int i = 3; i >= 1; i--)
+            // צל רך ועמוק: שש שכבות שקופות, מתרחבות ויורדות קצת
+            for (int i = 6; i >= 1; i--)
             {
                 RectangleF sh = r;
-                sh.Inflate(i * S(3), i * S(3));
-                sh.Offset(0, S(3));
-                Theme.FillRound(g, sh, S(14) + i * S(3), Color.FromArgb((int)(alpha * 26 / i), 0, 0, 0));
+                sh.Inflate(i * S(2.4), i * S(2.4));
+                sh.Offset(0, S(4) + i * S(0.6));
+                Theme.FillRound(g, sh, Radius + i * S(2.4), Color.FromArgb((int)(alpha * (Theme.Dark ? 20 : 12) / i), 0, 0, 0));
             }
             using (ImageAttributes ia = new ImageAttributes())
             {
@@ -803,8 +948,9 @@ namespace SubtitleStudio
             {
                 PointF[] a = new PointF[arrow.Length];
                 for (int i = 0; i < a.Length; i++) a[i] = new PointF(arrow[i].X, arrow[i].Y + dy);
-                using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(255 * alpha), Theme.Panel))) g.FillPolygon(b, a);
-                using (Pen p = new Pen(Color.FromArgb((int)(255 * alpha), Theme.Border), 1f))
+                Color edge = Theme.Dark ? Theme.Mix(fill, Color.White, 0.15f - 0.10f * edgeAt) : Theme.Mix(fill, Color.Black, 0.09f + 0.09f * edgeAt);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(255 * alpha), fill))) g.FillPolygon(b, a);
+                using (Pen p = new Pen(Color.FromArgb((int)(255 * alpha), edge), 1f))
                 {
                     g.DrawLine(p, a[1], a[0]);
                     g.DrawLine(p, a[0], a[2]);
@@ -901,6 +1047,7 @@ namespace SubtitleStudio
                 if (_frame != null) { _frame.Dispose(); _frame = null; }
                 if (_bub != null) { _bub.Dispose(); _bub = null; }
                 if (_bubOld != null) { _bubOld.Dispose(); _bubOld = null; }
+                if (_halo != null) { _halo.Dispose(); _halo = null; }
             }
             base.Dispose(disposing);
         }

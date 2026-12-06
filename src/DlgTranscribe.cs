@@ -439,6 +439,22 @@ namespace SubtitleStudio
             _test.Click += delegate { TestKey(); };
             Row(_test, 38, 6);
 
+            // מפתחות לגיבוי (0.9) - כפתור קטן; מי שלא צריך לא נתקל בזה
+            Btn spare = new Btn();
+            spare.Text = SpareKeysDlg.ButtonText(true);
+            spare.Icon = Ico.Key;
+            spare.Kind = BtnKind.Ghost;
+            spare.Font = Theme.Small;
+            spare.Click += delegate
+            {
+                SpareKeysDlg sd = new SpareKeysDlg(true);
+                sd.ShowDialog(this);
+                sd.Dispose();
+                spare.Text = SpareKeysDlg.ButtonText(true);
+                spare.Invalidate();
+            };
+            Row(spare, 34, 8);
+
             _status = Hint("");
             Row(_status, 40, 4);
 

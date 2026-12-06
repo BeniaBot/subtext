@@ -61,6 +61,22 @@ namespace SubtitleStudio
             diag.Click += delegate { RunDiagnose(diag); };
             Row(diag, 34, 8);
 
+            // מפתחות לגיבוי (0.9) - כפתור קטן; מי שלא צריך לא נתקל בזה
+            Btn spare = new Btn();
+            spare.Text = SpareKeysDlg.ButtonText(false);
+            spare.Icon = Ico.Key;
+            spare.Kind = BtnKind.Ghost;
+            spare.Font = Theme.Small;
+            spare.Click += delegate
+            {
+                SpareKeysDlg sd = new SpareKeysDlg(false);
+                sd.ShowDialog(this);
+                sd.Dispose();
+                spare.Text = SpareKeysDlg.ButtonText(false);
+                spare.Invalidate();
+            };
+            Row(spare, 34, 8);
+
             _status = Hint("");
             Row(_status, 40, 4);
 
@@ -86,6 +102,8 @@ namespace SubtitleStudio
                 AiMsg m = new AiMsg();
                 m.Text = Lang.T("ענה במילה אחת: שלום");
                 h.Add(m);
+                // רק המפתח שבתיבה - בלי זה מפתח שגוי היה ״עובד״ דרך מפתח לגיבוי
+                Ai.OneKey = true;
                 r = Ai.Send(Lang.T("אתה עוזר בתוכנת כתוביות. ענה קצר בעברית."), h, null, false);
                 try
                 {
@@ -127,6 +145,7 @@ namespace SubtitleStudio
             string report = null;
             Thread t = new Thread(delegate ()
             {
+                Ai.OneKey = true;
                 try { report = Ai.Diagnose(); }
                 catch (Exception ex) { report = Lang.F("שגיאה בבדיקה: {0}", ex.Message); }
                 try

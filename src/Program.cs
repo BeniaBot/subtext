@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
@@ -148,6 +149,27 @@ namespace SubtitleStudio
         /// הכיר מפתח בכלל - חלון שני שנפתח לפני שהמפתח הוזן - דרס אותו בשמירה הבאה
         /// שלו: כל תהליך כותב את כל הקובץ, והאחרון שכותב קובע. נראה ב-23.9.</summary>
         public static bool AiKeyTouched, GroqKeyTouched;
+        /// <summary>כמו ``*KeyTouched`` - למפתחות לגיבוי (0.9, ``aikeys=`` / ``groqkeys=``): תהליך שלא נגע בהם לא דורס את מה שבקובץ.</summary>
+        public static bool AiSpareTouched, GroqSpareTouched;
+
+        /// <summary>מפתחות לגיבוי לשורה בהגדרות: כל אחד מוצפן בנפרד, מופרדים ברווח (ב-Base64 אין רווח).</summary>
+        internal static string ProtectList(List<string> keys)
+        {
+            List<string> enc = new List<string>();
+            lock (keys) foreach (string k in keys) if (!string.IsNullOrEmpty(k)) enc.Add(Ai.Protect(k));
+            return string.Join(" ", enc.ToArray());
+        }
+
+        internal static List<string> UnprotectList(string v)
+        {
+            List<string> res = new List<string>();
+            foreach (string part in (v ?? "").Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string k = Ai.Unprotect(part);
+                if (!string.IsNullOrEmpty(k)) res.Add(k);
+            }
+            return res;
+        }
 
         /// <summary>הערך השמור בקובץ עכשיו (מוצפן), או ריק.</summary>
         private static string OnDisk(string key)
@@ -188,9 +210,11 @@ namespace SubtitleStudio
                 sb.AppendLine("tourvoice=" + (TourVoice ? "1" : "0"));
                 // מפתח שהתהליך הזה לא הכיר ולא נגע בו - נשאר כמו שהוא בקובץ
                 sb.AppendLine("aikey=" + (string.IsNullOrEmpty(Ai.Key) && !AiKeyTouched ? OnDisk("aikey") : Ai.Protect(Ai.Key)));
+                sb.AppendLine("aikeys=" + (Ai.Spare.Count == 0 && !AiSpareTouched ? OnDisk("aikeys") : ProtectList(Ai.Spare)));
                 sb.AppendLine("aimodel=" + Ai.Preferred);
                 if (Ai.ChatFastToday != null) sb.AppendLine("aifast=" + Ai.ChatFast + "|" + Ai.ChatFastDay);
                 sb.AppendLine("groqkey=" + (string.IsNullOrEmpty(Stt.GroqKey) && !GroqKeyTouched ? OnDisk("groqkey") : Ai.Protect(Stt.GroqKey)));
+                sb.AppendLine("groqkeys=" + (Stt.GroqSpare.Count == 0 && !GroqSpareTouched ? OnDisk("groqkeys") : ProtectList(Stt.GroqSpare)));
                 sb.AppendLine("stt=" + Stt.ProviderId);
                 sb.AppendLine("sttmodel=" + LocalStt.ModelId);
                 sb.AppendLine("mt=" + LocalTranslator.ProviderId);
@@ -290,6 +314,7 @@ namespace SubtitleStudio
                         case "tourstep": TourStep = Math.Max(0, (int)D(v, 0)); break;
                         case "tourvoice": TourVoice = v == "1"; break;
                         case "aikey": Ai.Key = Ai.Unprotect(v); break;
+                        case "aikeys": Ai.SetSpare(UnprotectList(v)); break;
                         // עד 0.8.4 נשמר כאן גם דגם גיבוי שנבחר בגלל מכסה. דגם מהחצי השני של הרשימה
                         // (הגיבויים) חוזר לברירת המחדל - מכסה מתחדשת כל יום
                         case "aimodel":
@@ -302,6 +327,7 @@ namespace SubtitleStudio
                                 break;
                             }
                         case "groqkey": Stt.GroqKey = Ai.Unprotect(v) ?? ""; break;
+                        case "groqkeys": Stt.SetGroqSpare(UnprotectList(v)); break;
                         case "stt": Stt.ProviderId = v; break;
                         case "sttmodel": LocalStt.ModelId = v; break;
                         case "mt": LocalTranslator.ProviderId = v; break;

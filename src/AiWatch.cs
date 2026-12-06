@@ -98,14 +98,16 @@ namespace SubtitleStudio
         private class Upload { public string Uri, Mime; public DateTime At; }
         private static readonly Dictionary<string, Upload> _cache = new Dictionary<string, Upload>();
 
+        /// <summary>גם **המפתח** (0.9): קובץ שהועלה שייך לפרויקט של המפתח שהעלה אותו - אחרי מעבר למפתח לגיבוי מעלים שוב.</summary>
         private static string Key(string media, long from, long to)
         {
+            string k = Ai.Which(Ai.Active);
             try
             {
                 FileInfo fi = new FileInfo(media);
-                return media.ToLowerInvariant() + "|" + fi.Length + "|" + fi.LastWriteTimeUtc.Ticks + "|" + from + "|" + to;
+                return media.ToLowerInvariant() + "|" + fi.Length + "|" + fi.LastWriteTimeUtc.Ticks + "|" + from + "|" + to + "|" + k;
             }
-            catch { return media.ToLowerInvariant() + "|" + from + "|" + to; }
+            catch { return media.ToLowerInvariant() + "|" + from + "|" + to + "|" + k; }
         }
 
         /// <summary>עותק קטן לצפייה: פריים לשנייה, עד 360 שורות, קול מונו 16kHz. בלי תמונה - קול בלבד (M4A).</summary>
@@ -140,9 +142,11 @@ namespace SubtitleStudio
         internal static string Ask(string question, string media, long from, long to, bool hasVideo, int srcH, out string error)
         {
             error = null;
-            string key = Key(media, from, to);
-            for (int attempt = 0; attempt < 2; attempt++)
+            // ניסיון נוסף לכל מפתח: המפתח התחלף באמצע (המכסה נגמרה) - הקובץ ״לא קיים״ במפתח החדש, ומעלים שוב
+            int attempts = 1 + Math.Max(1, Ai.AllKeys().Count);
+            for (int attempt = 0; attempt < attempts; attempt++)
             {
+                string key = Key(media, from, to);
                 Upload up;
                 lock (_cache) _cache.TryGetValue(key, out up);
                 if (up != null && (DateTime.UtcNow - up.At).TotalHours > 40) up = null;

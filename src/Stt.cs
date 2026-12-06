@@ -88,16 +88,38 @@ namespace SubtitleStudio
         public string[] Models = new string[] { "whisper-large-v3", "whisper-large-v3-turbo" };
         public string ProviderId = "groq";
         public string DisplayName = "Groq";
-        /// <summary>null = המפתח השמור (Stt.GroqKey). בבדיקות: מפתח משלהן.</summary>
+        /// <summary>null = המפתחות השמורים (Stt.GroqKey ואחריו `Stt.GroqSpare`). בבדיקות: מפתח משלהן.</summary>
         public string KeyOverride;
+        /// <summary>בבדיקות: מפתחות לגיבוי משלהן (אחרי `KeyOverride`).</summary>
+        public string[] SpareOverride;
+        /// <summary>המפתח שבשימוש (0.9) - מחרוזת ולא מספר, כדי ששינוי ברשימה לא יעביר למפתח אחר.</summary>
+        private string _keyNow = "";
         public int Chunk = 180;
 
         private int _model;
         private int _retry;
         private bool _daily;
         /// <summary>דגם שהמכסה שלו נגמרה - עד מתי. לא לנצח: המכסה השעתית מתאפסת
-        /// תוך שעה, ושיעור ארוך אמור להמשיך אחריה בלי הפעלה מחדש.</summary>
-        private readonly Dictionary<int, DateTime> _outUntil = new Dictionary<int, DateTime>();
+        /// תוך שעה, ושיעור ארוך אמור להמשיך אחריה בלי הפעלה מחדש. **לכל מפתח בנפרד** (0.9): ״מפתח|דגם״.</summary>
+        private readonly Dictionary<string, DateTime> _outUntil = new Dictionary<string, DateTime>();
+
+        private static string Slot(string key, int model) { return key + "|" + model.ToString(CultureInfo.InvariantCulture); }
+
+        /// <summary>כל המפתחות לפי הסדר: בבדיקות - של הבדיקה; אחרת - השמורים.</summary>
+        internal List<string> AllKeys()
+        {
+            if (KeyOverride == null) return Stt.GroqKeys();
+            List<string> all = new List<string>();
+            if (KeyOverride.Length > 0) all.Add(KeyOverride);
+            if (SpareOverride != null) foreach (string k in SpareOverride) if (!string.IsNullOrEmpty(k) && !all.Contains(k)) all.Add(k);
+            return all;
+        }
+
+        private bool IsOut(string key, int model)
+        {
+            DateTime until;
+            lock (_outUntil) return _outUntil.TryGetValue(Slot(key, model), out until) && DateTime.UtcNow < until;
+        }
 
         public string Id { get { return ProviderId; } }
         public string Name { get { return DisplayName; } }
@@ -118,7 +140,8 @@ namespace SubtitleStudio
             {
                 DateTime first = DateTime.MaxValue;
                 lock (_outUntil)
-                    foreach (DateTime u in _outUntil.Values) if (u < first) first = u;
+                    foreach (KeyValuePair<string, DateTime> kv in _outUntil)
+                        if (kv.Key.StartsWith(Key + "|", StringComparison.Ordinal) && kv.Value < first) first = kv.Value;
                 if (first == DateTime.MaxValue) return Lang.T("אפשר לנסות שוב בעוד כמה דקות.");
                 double min = (first - DateTime.UtcNow).TotalMinutes;
                 if (min <= 1) return Lang.T("אפשר לנסות שוב עכשיו.");
@@ -164,9 +187,7 @@ namespace SubtitleStudio
         public List<Ai.TrLine> RetryChunk(byte[] audio, string mime, string context, out string error)
         {
             int other = (_model + 1) % Models.Length;
-            DateTime until;
-            bool otherOut;
-            lock (_outUntil) otherOut = _outUntil.TryGetValue(other, out until) && DateTime.UtcNow < until;
+            bool otherOut = IsOut(Key, other);
             if (other != _model && !otherOut)
             {
                 _force = other;
@@ -179,7 +200,17 @@ namespace SubtitleStudio
             }
             return TranscribeChunk(audio, mime, context, out error);
         }
-        private string Key { get { return KeyOverride ?? Stt.GroqKey; } }
+        /// <summary>המפתח שהבקשה יוצאת איתו: זה שהמעבר הגיע אליו, או הראשון.</summary>
+        private string Key
+        {
+            get
+            {
+                List<string> all = AllKeys();
+                if (all.Count == 0) return "";
+                string k = _keyNow;
+                return k.Length > 0 && all.Contains(k) ? k : all[0];
+            }
+        }
 
         /// <summary>נקודת קצה לבדיקת מפתח: רשימת הדגמים. לא עולה שנייה של מכסה.</summary>
         public bool CheckKey(string key, out string error)
@@ -218,14 +249,15 @@ namespace SubtitleStudio
                         // המכסה של הדגם הזה נגמרה. לדגם השני מכסה משלו.
                         TimeSpan span = wait > 0 ? TimeSpan.FromSeconds(wait)
                                                  : (perDay ? TimeSpan.FromHours(24) : TimeSpan.FromMinutes(60));
+                        string used = Key;
                         if (_force >= 0)
                         {
                             // נגמרה המכסה של הדגם שביקשנו רק לניסיון - הקבוע לא משתנה
-                            lock (_outUntil) _outUntil[_force] = DateTime.UtcNow + span;
+                            lock (_outUntil) _outUntil[Slot(used, _force)] = DateTime.UtcNow + span;
                             error = Explain(code, reply, error);
                             return null;
                         }
-                        lock (_outUntil) _outUntil[_model] = DateTime.UtcNow + span;
+                        lock (_outUntil) _outUntil[Slot(used, _model)] = DateTime.UtcNow + span;
                         int other = NextModel();
                         if (other >= 0)
                         {
@@ -233,11 +265,24 @@ namespace SubtitleStudio
                             _model = other;
                             _retry = 1;                        // לנסות שוב מיד, בדגם השני
                         }
+                        else if (NextKey(used, "המכסה של המפתח נגמרה בשני הדגמים"))
+                        {
+                            // **המפתח הבא (0.9)** - אותו קטע, מיד: ``_retry`` 1 = ״לנסות שוב בלי לחכות״
+                            error = Explain(code, reply, error);
+                            return TranscribeChunk(audio, mime, context, out error);
+                        }
                         else _daily = true;                    // כולם נגמרו
                     }
                     else _retry = wait > 0 ? wait : 10;         // מכסה לדקה - מחכים קצת
                 }
                 else if (code >= 500 || code == 0) _retry = code == 0 ? 0 : 5;
+                else if ((code == 401 || code == 403) && AllKeys().Count > 1)
+                {
+                    // **Groq דחה את המפתח עצמו (0.9)** - כשיש מפתח לגיבוי: המפתח הזה בחוץ עד מחר, ואותו קטע במפתח הבא
+                    string used = Key;
+                    lock (_outUntil) for (int m = 0; m < Models.Length; m++) _outUntil[Slot(used, m)] = DateTime.UtcNow.AddHours(24);
+                    if (NextKey(used, "Groq דחה את המפתח")) return TranscribeChunk(audio, mime, context, out error);
+                }
                 error = Explain(code, reply, error);
                 return null;
             }
@@ -264,15 +309,35 @@ namespace SubtitleStudio
 
         private int NextModel()
         {
-            DateTime now = DateTime.UtcNow;
-            lock (_outUntil)
-                for (int k = 1; k <= Models.Length; k++)
-                {
-                    int m = (_model + k) % Models.Length;
-                    DateTime until;
-                    if (!_outUntil.TryGetValue(m, out until) || now >= until) return m;
-                }
+            string key = Key;
+            for (int k = 1; k <= Models.Length; k++)
+            {
+                int m = (_model + k) % Models.Length;
+                if (!IsOut(key, m)) return m;
+            }
             return -1;
+        }
+
+        /// <summary>**המעבר למפתח הבא** (0.9): הראשון אחרי <paramref name="from"/> שיש לו דגם פנוי - והדגם הזה. ``false`` = אין.</summary>
+        private bool NextKey(string from, string why)
+        {
+            List<string> all = AllKeys();
+            if (all.Count < 2) return false;
+            int i = all.IndexOf(from);
+            for (int k = 1; k < all.Count + 1; k++)
+            {
+                string next = all[((i + k) % all.Count + all.Count) % all.Count];
+                if (next == from) continue;
+                for (int m = 0; m < Models.Length; m++)
+                    if (!IsOut(next, m))
+                    {
+                        _keyNow = next;
+                        _model = m;
+                        Ai.Log(DisplayName + ": " + why + " - עוברים למפתח " + (all.IndexOf(next) + 1) + " מתוך " + all.Count);
+                        return true;
+                    }
+            }
+            return false;
         }
 
         private byte[] Multipart(string boundary, byte[] audio, string mime, string context)
@@ -770,6 +835,32 @@ namespace SubtitleStudio
         /// <summary>המפתח של Groq, בזיכרון גלוי. בדיסק דרך Ai.Protect (DPAPI).</summary>
         public static string GroqKey = "";
 
+        /// <summary>**מפתחות לגיבוי ל-Groq** (0.9, כמו `Ai.Spare`): המכסה של מפתח נגמרה בשני הדגמים - הקטע נשלח שוב, מיד, במפתח הבא
+        /// (`OpenAiStt.TranscribeChunk`). ``groqkeys=`` בהגדרות. המכסה של Groq היא לכל ארגון - מפתח מאותו חשבון חולק אותה.</summary>
+        public static readonly List<string> GroqSpare = new List<string>();
+
+        internal static void SetGroqSpare(IEnumerable<string> keys)
+        {
+            lock (GroqSpare)
+            {
+                GroqSpare.Clear();
+                foreach (string k in keys)
+                {
+                    string t = (k ?? "").Trim();
+                    if (t.Length > 0 && t != GroqKey && !GroqSpare.Contains(t)) GroqSpare.Add(t);
+                }
+            }
+        }
+
+        /// <summary>הראשי ואז הגיבויים, בלי ריקים וכפולים.</summary>
+        internal static List<string> GroqKeys()
+        {
+            List<string> all = new List<string>();
+            if (!string.IsNullOrEmpty(GroqKey)) all.Add(GroqKey);
+            lock (GroqSpare) foreach (string k in GroqSpare) if (!string.IsNullOrEmpty(k) && !all.Contains(k)) all.Add(k);
+            return all;
+        }
+
         /// <summary>"gemini" או "groq". ריק = לפי מה שיש לו מפתח.</summary>
         public static string ProviderId = "";
 
@@ -801,7 +892,7 @@ namespace SubtitleStudio
                 // עברית, ולהוריד אותו קל מלהוציא מפתח); אחרת גוגל, כמו תמיד
                 ISttProvider chosen = ById(ProviderId);
                 if (chosen != null) return chosen;
-                if (!string.IsNullOrEmpty(GroqKey)) return Groq;
+                if (GroqKeys().Count > 0) return Groq;
                 if (Ai.HasKey) return Gemini;
                 if (LocalModel.Supported && (LocalModel.Installed || !Lang.IsEn)) return Local;
                 return Gemini;

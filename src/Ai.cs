@@ -222,7 +222,64 @@ namespace SubtitleStudio
         }
         /// <summary>הדגם שענה בבקשה האחרונה שהצליחה.</summary>
         public static string LastModelUsed = "";
+        /// <summary>המפתח **הראשי** - זה שבחלון ״חיבור ל-AI״ (``aikey=``). הבקשות יוצאות עם `Active`.</summary>
         public static string Key = "";
+        /// <summary>**מפתחות לגיבוי** (0.9; בנימין: ״נגמר השימוש בזה, עובר לשימוש בזה. אפשר אפילו באותה הודעה עצמה״): כשהמכסה היומית
+        /// של המפתח שבשימוש נגמרת בכל הדגמים, או שגוגל דוחה את המפתח עצמו, **אותה בקשה** ממשיכה במפתח הבא - בלי לשאול ובלי לעצור.
+        /// ``aikeys=`` בהגדרות, כל אחד מוצפן. המכסה של גוגל היא לכל פרויקט ולכל דגם: מפתח מאותו פרויקט נגמר יחד עם הראשי, ומדלגים עליו.</summary>
+        public static readonly List<string> Spare = new List<string>();
+        /// <summary>המפתח שהמעבר הגיע אליו (ריק = הראשון). מחרוזת ולא מספר: שינוי ברשימה לא מזיז אותו למפתח אחר.</summary>
+        private static volatile string _activeKey = "";
+        /// <summary>בחוט הזה - רק `Key`, בלי גיבוי ובלי מעבר: בדיקת מפתח בחלון. בלי זה מפתח שגוי היה ״עובד״ דרך מפתח הגיבוי.</summary>
+        [ThreadStatic] public static bool OneKey;
+
+        /// <summary>כל המפתחות לפי הסדר: הראשי, ואז הגיבויים (בלי ריקים ובלי כפולים).</summary>
+        internal static List<string> AllKeys()
+        {
+            List<string> all = new List<string>();
+            string main = Key;
+            if (!string.IsNullOrEmpty(main)) all.Add(main);
+            if (OneKey) return all;
+            lock (Spare) foreach (string k in Spare) if (!string.IsNullOrEmpty(k) && !all.Contains(k)) all.Add(k);
+            return all;
+        }
+
+        /// <summary>המפתח שהבקשות יוצאות איתו עכשיו.</summary>
+        internal static string Active
+        {
+            get
+            {
+                List<string> all = AllKeys();
+                if (all.Count == 0) return "";
+                string a = _activeKey;
+                return !OneKey && a.Length > 0 && all.Contains(a) ? a : all[0];
+            }
+        }
+
+        /// <summary>המפתחות לגיבוי מתוך טקסט (אחד בכל שורה, או מופרדים ברווח/פסיק) - בלי הראשי ובלי כפולים. אחרי שינוי - מתחילים שוב מהראשון.</summary>
+        internal static void SetSpare(IEnumerable<string> keys)
+        {
+            lock (Spare)
+            {
+                Spare.Clear();
+                foreach (string k in keys)
+                {
+                    string t = (k ?? "").Trim();
+                    if (t.Length > 0 && t != Key && !Spare.Contains(t)) Spare.Add(t);
+                }
+            }
+            _activeKey = "";
+        }
+
+        /// <summary>מפתח בלי לחשוף אותו - ליומן ולמסך: ״הראשי״ / ״גיבוי 2 (…x7Qa)״.</summary>
+        internal static string Which(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return "-";
+            if (key == Key) return "הראשי";
+            int i;
+            lock (Spare) i = Spare.IndexOf(key);
+            return "גיבוי " + (i + 1) + " (…" + (key.Length > 4 ? key.Substring(key.Length - 4) : key) + ")";
+        }
         public static string LastError = "";
         /// <summary>בחוט הזה (השיחה): במכסה דקתית או עומס - דגם אחר מיד, בלי ההמתנה של עד 30 שניות.</summary>
         [ThreadStatic] public static bool PreferSwitch;
@@ -256,7 +313,7 @@ namespace SubtitleStudio
             "gemini-3.1-flash-lite"
         };
 
-        public static bool HasKey { get { return !string.IsNullOrEmpty(Key); } }
+        public static bool HasKey { get { return Active.Length > 0; } }
 
         /// <summary>קובץ יומן לאבחון. המפתח לעולם לא נכתב לתוכו.</summary>
         public static string LogPath
@@ -339,6 +396,7 @@ namespace SubtitleStudio
         {
             if (string.IsNullOrEmpty(s)) return s;
             if (!string.IsNullOrEmpty(Key)) s = s.Replace(Key, "***");
+            lock (Spare) foreach (string k in Spare) if (!string.IsNullOrEmpty(k)) s = s.Replace(k, "***");
             return s;
         }
 
@@ -375,9 +433,11 @@ namespace SubtitleStudio
         /// מול שרת מדומה - את אלה אי אפשר לייצר מול השרת האמיתי בלי לשרוף מכסה.</summary>
         internal static string EndpointRoot = "https://generativelanguage.googleapis.com/v1beta/models/";
 
-        private static string Endpoint(string model)
+        private static string Endpoint(string model) { return Endpoint(model, Active); }
+
+        private static string Endpoint(string model, string key)
         {
-            return EndpointRoot + model + ":generateContent?key=" + Uri.EscapeDataString(Key);
+            return EndpointRoot + model + ":generateContent?key=" + Uri.EscapeDataString(key);
         }
 
         /// <summary>מערך מ-JSON מגיע לפעמים כ-object[] ולפעמים כ-ArrayList,
@@ -414,16 +474,17 @@ namespace SubtitleStudio
             AiReply r = new AiReply();
             if (!HasKey) { r.Error = Lang.T("לא הוגדר מפתח של גוגל. אפשר להזין אותו בהגדרות, תחת ״שירותים באינטרנט״."); return r; }
             LastHttpCode = 0; LastRetrySec = 0; LastQuotaIsDaily = false;
-            if (IsExhausted(model)) { r.Error = "exhausted"; r.HttpCode = 429; r.QuotaDaily = true; return r; }
+            string key = Active;
+            if (IsExhausted(key, model)) { r.Error = "exhausted"; r.HttpCode = 429; r.QuotaDaily = true; return r; }
             Trying = model;
             string reply, err;
-            bool sent = Post(Endpoint(model), json, out reply, out err);
+            bool sent = Post(Endpoint(model, key), json, out reply, out err);
             if (!sent && LastHttpCode == 400 && err != null && json.Contains("\"thinkingConfig\"") &&
                 (err.IndexOf("thinking", StringComparison.OrdinalIgnoreCase) >= 0 || err.IndexOf("invalid argument", StringComparison.OrdinalIgnoreCase) >= 0))
-                sent = Post(Endpoint(model), Regex.Replace(json, ",?\"thinkingConfig\":\\{[^}]*\\}", ""), out reply, out err);
+                sent = Post(Endpoint(model, key), Regex.Replace(json, ",?\"thinkingConfig\":\\{[^}]*\\}", ""), out reply, out err);
             if (!sent)
             {
-                if (LastHttpCode == 429 && LastQuotaIsDaily) MarkExhausted(model);
+                if (LastHttpCode == 429 && LastQuotaIsDaily) MarkExhausted(key, model);
                 r.Error = err ?? Lang.T("לא התקבלה תשובה מהשרת.");
                 r.HttpCode = LastHttpCode; r.RetrySec = LastRetrySec; r.QuotaDaily = LastQuotaIsDaily;
                 if (!StopToken.Here) Log("נכשל (" + model + "): " + Safe(r.Error));
@@ -444,27 +505,41 @@ namespace SubtitleStudio
             if (ms.Count == 0)
             {
                 AiReply x = new AiReply();
-                x.Error = Lang.F("המכסה היומית של המפתח החינמי נגמרה בכל הדגמים.\r\nהיא מתאפסת {0}. אפשר גם להפיק מפתח חדש בדף של גוגל.", QuotaResetText());
+                x.Error = AllOutText();
                 x.HttpCode = 429; x.QuotaDaily = true;
                 return x;
             }
+            string atKey = Active;
             bool fatal = false;
             AiReply r = Race<AiReply>(ms.Count, hedgeMs, true,
                 delegate (int i)
                 {
                     if (fatal || StopToken.Here) return null;
+                    string used = Active;
                     AiReply x = send(ms[i]);
                     bool retryable = x.Ok || x.Empty || x.HttpCode == 0 || x.HttpCode == 404 || x.HttpCode == 429 || x.HttpCode >= 500 ||
                                      (x.HttpCode == 400 && !KeyProblem(x.Error) && x.Error != null &&
                                       x.Error.IndexOf("invalid argument", StringComparison.OrdinalIgnoreCase) >= 0);
+                    // גוגל דחה את המפתח עצמו - עם מפתח לגיבוי, המרוץ נגמר כאן וכולו מתחיל שוב בבא (למטה). ‏403 לא נחשב: בצפייה
+                    // הוא גם ״הקובץ כבר לא אצל גוגל״ (`AiWatch`)
+                    if (x.HttpCode == 401 || (x.HttpCode == 400 && KeyProblem(x.Error))) KeyRejected(used, x.Error);
                     if (!retryable) fatal = true;
                     return x;
                 },
                 ok,
                 delegate (int i) { Log(what + ": הדגם " + Trying + " לא ענה תוך " + (hedgeMs / 1000) + " שניות - שואלים גם את הבא, במקביל"); });
             if (r == null) { r = new AiReply(); r.Error = StopToken.Here ? Lang.T("נעצר.") : Lang.T("לא התקבלה תשובה מהשרת."); }
+            // **המפתח נגמר (או נדחה) באמצע המרוץ (0.9)** - אותה בקשה, מההתחלה, במפתח הבא. ‏`_modelsDepth` - לא יותר מסיבוב לכל מפתח
+            if (!ok(r) && !StopToken.Here && Active != atKey && _modelsDepth < AllKeys().Count)
+            {
+                Log(what + ": אותה בקשה - במפתח " + Which(Active));
+                _modelsDepth++;
+                try { return SendModels(models, send, ok, hedgeMs, what); }
+                finally { _modelsDepth--; }
+            }
             return r;
         }
+        [ThreadStatic] private static int _modelsDepth;
 
         // ---------- העלאת קובץ (Files API, 0.8.17) ----------
         /// <summary>לבדיקות: הכתובות של ההעלאה ושל מצב הקובץ (שרת מדומה).</summary>
@@ -477,12 +552,14 @@ namespace SubtitleStudio
         {
             error = null;
             if (!HasKey) { error = Lang.T("לא הוגדר מפתח של גוגל. אפשר להזין אותו בהגדרות, תחת ״שירותים באינטרנט״."); return null; }
+            // הקובץ שייך לפרויקט של המפתח שהעלה אותו - עם מפתח אחר הוא ״לא קיים״ (`AiWatch` שומר אותו לפי המפתח)
+            string key = Active;
             try
             {
                 ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768;
                 long len = new FileInfo(path).Length;
                 // 1. פתיחה - מקבלים כתובת להעלאה
-                HttpWebRequest start = (HttpWebRequest)WebRequest.Create(UploadRoot + "?key=" + Uri.EscapeDataString(Key));
+                HttpWebRequest start = (HttpWebRequest)WebRequest.Create(UploadRoot + "?key=" + Uri.EscapeDataString(key));
                 StopToken.Track(start);
                 start.Method = "POST";
                 start.KeepAlive = false;
@@ -534,7 +611,7 @@ namespace SubtitleStudio
                 {
                     StopToken.Sleep(2000);
                     if (StopToken.Here) { error = Lang.T("נעצר."); return null; }
-                    HttpWebRequest get = (HttpWebRequest)WebRequest.Create(FilesRoot + name + "?key=" + Uri.EscapeDataString(Key));
+                    HttpWebRequest get = (HttpWebRequest)WebRequest.Create(FilesRoot + name + "?key=" + Uri.EscapeDataString(key));
                     StopToken.Track(get);
                     get.KeepAlive = false;
                     get.Timeout = 30000;
@@ -595,24 +672,25 @@ namespace SubtitleStudio
             AiReply r = new AiReply();
             if (!HasKey) { r.Error = Lang.T("לא הוגדר מפתח של גוגל. אפשר להזין אותו בהגדרות, תחת ״שירותים באינטרנט״."); return r; }
             LastHttpCode = 0; LastRetrySec = 0; LastQuotaIsDaily = false;
-            if (IsExhausted(model)) { r.Error = "exhausted"; r.HttpCode = 429; r.QuotaDaily = true; return r; }
+            string key = Active;
+            if (IsExhausted(key, model)) { r.Error = "exhausted"; r.HttpCode = 429; r.QuotaDaily = true; return r; }
             Trying = model;
             string reply, err;
             string body = BuildBody(system, history, null, false, model);
             // הדגמים הקלים לא חושבים ממילא, ו-flash-lite-latest דוחה את השדה (בקשה מבוזבזת, נמדד 12.10)
             if (model.IndexOf("lite", StringComparison.OrdinalIgnoreCase) >= 0)
                 body = body.Replace(",\"thinkingConfig\":{\"thinkingBudget\":0}", "");
-            bool sent = Post(Endpoint(model), body, out reply, out err);
+            bool sent = Post(Endpoint(model, key), body, out reply, out err);
             if (!sent && LastHttpCode == 400 && !NoThinking(model) && err != null &&
                 (err.IndexOf("thinking", StringComparison.OrdinalIgnoreCase) >= 0 ||
                  err.IndexOf("invalid argument", StringComparison.OrdinalIgnoreCase) >= 0))
             {
                 MarkNoThinking(model);
-                sent = Post(Endpoint(model), BuildBody(system, history, null, false, model), out reply, out err);
+                sent = Post(Endpoint(model, key), BuildBody(system, history, null, false, model), out reply, out err);
             }
             if (!sent)
             {
-                if (LastHttpCode == 429 && LastQuotaIsDaily) MarkExhausted(model);
+                if (LastHttpCode == 429 && LastQuotaIsDaily) MarkExhausted(key, model);
                 r.Error = err ?? Lang.T("לא התקבלה תשובה מהשרת.");
                 r.HttpCode = LastHttpCode; r.RetrySec = LastRetrySec; r.QuotaDaily = LastQuotaIsDaily;
                 // המפסיד במרוץ נקטע בכוונה - זה לא כישלון
@@ -719,10 +797,26 @@ namespace SubtitleStudio
             return rot;
         }
 
+        /// <summary>**סיבוב לכל מפתח (0.9):** המכסה היומית של המפתח נגמרה בכל הדגמים באמצע הבקשה, או שגוגל דחה אותו - **אותה בקשה**
+        /// ממשיכה במפתח הבא (`MoveOn`), בלי שהמשתמש ירגיש. מפתח יחיד - סיבוב אחד, כמו עד 0.9.</summary>
         private static AiReply SendCore(string system, List<AiMsg> history, List<AiTool> tools, bool jsonOut)
         {
+            AiReply r = null;
+            int passes = Math.Max(1, AllKeys().Count);
+            for (int pass = 0; pass < passes; pass++)
+            {
+                string key = Active;
+                r = SendWithKey(system, history, tools, jsonOut, key);
+                if (r.Ok || StopToken.Here || Active == key) break;
+                Log("אותה בקשה - במפתח " + Which(Active));
+            }
+            return r;
+        }
+
+        private static AiReply SendWithKey(string system, List<AiMsg> history, List<AiTool> tools, bool jsonOut, string key)
+        {
             AiReply r = new AiReply();
-            if (!HasKey) { r.Error = Lang.T("לא הוגדר מפתח של גוגל. אפשר להזין אותו בהגדרות, תחת ״שירותים באינטרנט״."); return r; }
+            if (string.IsNullOrEmpty(key)) { r.Error = Lang.T("לא הוגדר מפתח של גוגל. אפשר להזין אותו בהגדרות, תחת ״שירותים באינטרנט״."); return r; }
 
             string json = BuildBody(system, history, tools, jsonOut, Model);
 
@@ -743,7 +837,7 @@ namespace SubtitleStudio
                 if (StopToken.Here) { anyTried = true; if (err == null) err = Lang.T("נעצר."); break; }
                 // דגם שכבר ידוע שמיצה את המכסה היומית - אין טעם לבזבז
                 // עליו בקשה, בטח לא 66 פעם בתמלול של שיעור
-                if (IsExhausted(model)) continue;
+                if (IsExhausted(key, model)) continue;
                 anyTried = true;
                 Trying = model;
                 // הגוף נבנה מחדש לכל דגם, כי thinkingConfig קיים רק בחלקם
@@ -754,7 +848,7 @@ namespace SubtitleStudio
                         (tools != null ? tools.Count : 0) + " פעולות, " + json.Length + " תווים");
                     logged = true;
                 }
-                if (Post(Endpoint(model), json, out reply, out err))
+                if (Post(Endpoint(model, key), json, out reply, out err))
                 {
                     // גוגל חוסם לפעמים בקשה תקינה בלי לנמק (OTHER) - בדגם אחד, ובאחר היא עוברת. עד 0.8.6
                     // זה נחשב כישלון, ודקה שלמה של סרטון נשארה בלי כתוביות (נמצא ביומן, 7.10.2026)
@@ -775,7 +869,7 @@ namespace SubtitleStudio
                 {
                     MarkNoThinking(model);
                     json = BuildBody(system, history, tools, jsonOut, model);
-                    if (Post(Endpoint(model), json, out reply, out err))
+                    if (Post(Endpoint(model, key), json, out reply, out err))
                     {
                         if (BlockedOther(reply)) { Log("הדגם " + model + " חסם בלי סיבה - מנסים דגם אחר"); blocked = reply; reply = null; onlyMissing = false; continue; }
                         Switched(model, onlyMissing);
@@ -808,6 +902,8 @@ namespace SubtitleStudio
                 bool drop = LastTransportFail && !StopToken.Here && ++dropped <= 2;
                 if (drop) Log("הדגם " + model + " לא ענה - מנסים דגם אחר");
 
+                // **גוגל דחה את המפתח עצמו** (0.9) - כשיש מפתח לגיבוי, `KeyRejected` עובר אליו, ו-`SendCore` שולח שוב את אותה בקשה
+                if ((LastHttpCode == 401 || LastHttpCode == 403 || (LastHttpCode == 400 && KeyProblem(err))) && KeyRejected(key, err)) break;
                 if (!notFound && !quotaGone && !busy && !reject && !drop) break;         // שגיאה אמיתית
                 if (!notFound) onlyMissing = false;
                 if (busy) Log("הדגם " + model + " עמוס - מנסים דגם אחר");
@@ -815,7 +911,7 @@ namespace SubtitleStudio
                 {
                     // רק מכסה **יומית** פוסלת את הדגם להמשך הסשן. מכסה
                     // דקתית חולפת מעצמה, והדגם יהיה זמין שוב עוד רגע.
-                    if (LastQuotaIsDaily) MarkExhausted(model);
+                    if (LastQuotaIsDaily) MarkExhausted(key, model);
                     else Log("מכסה דקתית ב-" + model + " - מנסים דגם אחר");
                 }
             }
@@ -825,7 +921,7 @@ namespace SubtitleStudio
             {
                 LastHttpCode = 429;
                 LastQuotaIsDaily = true;
-                r.Error = Lang.F("המכסה היומית של המפתח החינמי נגמרה בכל הדגמים.\r\nהיא מתאפסת {0}. אפשר גם להפיק מפתח חדש בדף של גוגל.", QuotaResetText());
+                r.Error = AllOutText();
                 LastError = r.Error;
                 return r;
             }
@@ -1204,14 +1300,59 @@ namespace SubtitleStudio
         /// תמלול של שיעור שולח כ-66 בקשות. בלי הזיכרון הזה כל אחת מהן
         /// הייתה מנסה מחדש את הדגם שכבר ידוע שנגמר - כלומר בקשה מבוזבזת,
         /// והמתנה, לכל קטע. לא נשמר לדיסק בכוונה: המכסה מתאפסת בחצות,
-        /// והפעלה חדשה צריכה להתחיל נקי.</summary>
+        /// והפעלה חדשה צריכה להתחיל נקי.
+        /// **לכל מפתח בנפרד** (0.9): ״מפתח|דגם״ - המכסה של מפתח הגיבוי לא קשורה לזו של הראשי.</summary>
         private static readonly Dictionary<string, bool> _exhausted = new Dictionary<string, bool>();
 
-        public static void ForgetExhausted() { lock (_exhausted) _exhausted.Clear(); }
+        public static void ForgetExhausted() { lock (_exhausted) _exhausted.Clear(); _activeKey = ""; }
 
-        private static bool IsExhausted(string model)
+        private static bool IsExhausted(string model) { return IsExhausted(Active, model); }
+
+        private static bool IsExhausted(string key, string model)
         {
-            lock (_exhausted) return _exhausted.ContainsKey(model);
+            lock (_exhausted) return _exhausted.ContainsKey(key + "|" + model);
+        }
+
+        /// <summary>למפתח הזה נשאר לפחות דגם אחד שהמכסה היומית שלו לא נגמרה.</summary>
+        private static bool KeyLeft(string key)
+        {
+            foreach (string m in Models) if (!IsExhausted(key, m)) return true;
+            return false;
+        }
+
+        /// <summary>כמה מפתחות עוד אפשר לנסות (יש להם דגם פנוי) - לגבול של הסיבובים ב-`SendCore`.</summary>
+        internal static int KeysLeft()
+        {
+            int n = 0;
+            foreach (string k in AllKeys()) if (KeyLeft(k)) n++;
+            return n;
+        }
+
+        /// <summary>**המעבר למפתח הבא** - הראשון אחרי <paramref name="from"/> (בסיבוב) שנשאר לו דגם פנוי. ``true`` = עברנו.</summary>
+        private static bool MoveOn(string from, string why)
+        {
+            if (OneKey) return false;
+            List<string> all = AllKeys();
+            if (all.Count < 2) return false;
+            int i = all.IndexOf(from);
+            for (int k = 1; k <= all.Count; k++)
+            {
+                string next = all[((i + k) % all.Count + all.Count) % all.Count];
+                if (next == from || !KeyLeft(next)) continue;
+                _activeKey = next;
+                Log(why + " - עוברים למפתח " + Which(next));
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>גוגל דחה את המפתח עצמו (שגוי, נמחק, בלי הרשאה) - כשיש מפתח אחר: הוא מסומן כגמור לכל הדגמים, והבקשה ממשיכה בבא.
+        /// מפתח יחיד - כמו תמיד: ההודעה ״בדקו את המפתח״ מגיעה למשתמש.</summary>
+        private static bool KeyRejected(string key, string err)
+        {
+            if (OneKey || AllKeys().Count < 2) return false;
+            lock (_exhausted) foreach (string m in Models) _exhausted[key + "|" + m] = true;
+            return MoveOn(key, "גוגל דחה את המפתח " + Which(key) + " (" + Safe(err) + ")");
         }
 
         /// <summary>הדגם ענה. **רק דגם שהקודמים לו לא קיימים בחשבון מחליף את הדגם הפעיל** (ונשמר כמועדף).
@@ -1228,10 +1369,22 @@ namespace SubtitleStudio
             Preferred = model;
         }
 
-        private static void MarkExhausted(string model)
+        private static void MarkExhausted(string model) { MarkExhausted(Active, model); }
+
+        private static void MarkExhausted(string key, string model)
         {
-            lock (_exhausted) _exhausted[model] = true;
-            Log("הדגם " + model + " מיצה את המכסה היומית - מדלגים עליו עד להפעלה הבאה");
+            lock (_exhausted) _exhausted[key + "|" + model] = true;
+            Log("הדגם " + model + " מיצה את המכסה היומית" + (AllKeys().Count > 1 ? " במפתח " + Which(key) : "") + " - מדלגים עליו עד להפעלה הבאה");
+            if (!KeyLeft(key)) MoveOn(key, "המכסה היומית של המפתח " + Which(key) + " נגמרה בכל הדגמים");
+        }
+
+        /// <summary>ההודעה כשהמכסה היומית נגמרה בכל הדגמים - ובכל המפתחות, כשיש כמה.</summary>
+        internal static string AllOutText()
+        {
+            int n = AllKeys().Count;
+            if (n > 1)
+                return Lang.F("המכסה היומית נגמרה בכל {0} המפתחות ובכל הדגמים.\r\nהיא מתאפסת {1}.", Theme.Ltr(n.ToString(CultureInfo.InvariantCulture)), QuotaResetText());
+            return Lang.F("המכסה היומית של המפתח החינמי נגמרה בכל הדגמים.\r\nהיא מתאפסת {0}. אפשר גם להפיק מפתח חדש בדף של גוגל.", QuotaResetText());
         }
 
         /// <summary>אפשר לנסות שוב - מכסה או עומס בשרת.</summary>
@@ -1403,6 +1556,43 @@ namespace SubtitleStudio
             return Lang.F("אין חיבור לאינטרנט, או שהחיבור נחסם. ({0})", fallback);
         }
 
+        /// <summary>**בדיקת מפתח בלי מכסה** (0.9, לחלון המפתחות לגיבוי): רשימת הדגמים של המפתח (GET), כמו `OpenAiStt.CheckKey`. לא נוגע
+        /// ב-`Key` ולא במפתח שבשימוש.</summary>
+        internal static bool CheckKey(string key, out string error)
+        {
+            error = null;
+            if (string.IsNullOrEmpty(key)) { error = Lang.T("צריך להדביק קודם את המפתח."); return false; }
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768;
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(EndpointRoot.TrimEnd('/') + "?pageSize=1&key=" + Uri.EscapeDataString(key));
+                req.Method = "GET";
+                req.KeepAlive = false;
+                req.Timeout = 20000;
+                req.UserAgent = "Subtext/" + App.Version;
+                using (HttpWebResponse res = (HttpWebResponse)req.GetResponse()) return true;
+            }
+            catch (WebException wex)
+            {
+                string detail = "";
+                int code = 0;
+                try
+                {
+                    using (HttpWebResponse res = wex.Response as HttpWebResponse)
+                        if (res != null)
+                        {
+                            code = (int)res.StatusCode;
+                            using (StreamReader sr = new StreamReader(res.GetResponseStream(), Encoding.UTF8)) detail = sr.ReadToEnd();
+                        }
+                }
+                catch { }
+                error = Explain(code, detail, wex.Message);
+                // מפתח תקין שהמכסה היומית שלו נגמרה - עדיין מפתח טוב לגיבוי של מחר
+                return code == 429;
+            }
+            catch (Exception ex) { error = ex.Message; return false; }
+        }
+
         /// <summary>בדיקה מפורטת שמחזירה דוח קריא - למקרה שמשהו לא עובד.</summary>
         public static string Diagnose()
         {
@@ -1454,19 +1644,24 @@ namespace SubtitleStudio
 
             // 3. אילו דגמים זמינים - זו השאלה שבאמת מעניינת כשמשהו נכשל,
             // כי המכסה החינמית היא לכל דגם בנפרד ולא לחשבון.
-            lock (_exhausted)
+            // (0.9) הרשומה היא ״מפתח|דגם״ - מדפיסים רק את שם הדגם, ולכל מפתח בנפרד; המפתח עצמו לא יוצא מכאן
+            string act = Active;
+            List<string> gone = new List<string>();
+            foreach (string mm in Models) if (IsExhausted(act, mm)) gone.Add(mm);
+            if (gone.Count > 0)
             {
-                if (_exhausted.Count > 0)
-                {
-                    sb.AppendLine("");
-                    sb.AppendLine(Lang.T("דגמים שהמכסה היומית שלהם נגמרה בהפעלה הזאת:"));
-                    foreach (KeyValuePair<string, bool> kv in _exhausted)
-                        sb.AppendLine("  · " + kv.Key);
-                    int left = 0;
-                    foreach (string mm in Models) if (!_exhausted.ContainsKey(mm)) left++;
-                    sb.AppendLine(Lang.F("נשארו {0} דגמים מתוך {1}.", left, Models.Length));
-                }
-                else sb.AppendLine(Lang.F("כל {0} הדגמים עדיין זמינים.", Models.Length));
+                sb.AppendLine("");
+                sb.AppendLine(Lang.T("דגמים שהמכסה היומית שלהם נגמרה בהפעלה הזאת:"));
+                foreach (string mm in gone) sb.AppendLine("  · " + mm);
+                sb.AppendLine(Lang.F("נשארו {0} דגמים מתוך {1}.", Models.Length - gone.Count, Models.Length));
+            }
+            else sb.AppendLine(Lang.F("כל {0} הדגמים עדיין זמינים.", Models.Length));
+            List<string> keys = AllKeys();
+            if (keys.Count > 1)
+            {
+                sb.AppendLine("");
+                sb.AppendLine(Lang.F("מפתחות: {0} (הראשי ועוד {1} לגיבוי). בשימוש עכשיו: {2}.",
+                    keys.Count, keys.Count - 1, act == Key ? Lang.T("הראשי") : Lang.T("מפתח לגיבוי")));
             }
             string txt = sb.ToString();
             Log("--- אבחון ---" + Environment.NewLine + Safe(txt));

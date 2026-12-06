@@ -258,13 +258,22 @@ namespace SubtitleStudio
             Refresh2();
         }
 
+        internal static string SpareLine(int n)
+        {
+            return n == 1 ? Lang.T("מוגדר · ועוד מפתח אחד לגיבוי")
+                          : Lang.F("מוגדר · ועוד {0} מפתחות לגיבוי", Theme.Ltr(n.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
         /// <summary>מרענן את כל מה שיכול להשתנות מחלון אחר: מפתחות, מילון, מנוע.</summary>
         private void Refresh2()
         {
             // **בלי מפתח יש תרגום** מ-0.8.46 (על המחשב) - ״בלעדיו אין תרגום״ כבר לא נכון. מה שבאמת דורש אותו: העוזר
-            _google.Sub = Ai.HasKey
-                ? Lang.F("מוגדר · הדגם שבשימוש: {0}", Theme.Ltr(Ai.Model))
-                : Lang.T("לא מוגדר · לתמלול ולתרגום דרך גוגל, ולעוזר");
+            // מפתחות לגיבוי (0.9) - כמה יש; בלי הדגם, שהשורה לא תיחתך
+            int gSpare = Ai.AllKeys().Count - 1;
+            _google.Sub = !Ai.HasKey
+                ? Lang.T("לא מוגדר · לתמלול ולתרגום דרך גוגל, ולעוזר")
+                : gSpare <= 0 ? Lang.F("מוגדר · הדגם שבשימוש: {0}", Theme.Ltr(Ai.Model))
+                : SpareLine(gSpare);
             int got = ModelCatalog.InstalledCount();
             _local.Sub = got == 0
                 ? Lang.T("בלי אינטרנט ובלי מפתח · עוד לא הורד אף מודל")
@@ -272,9 +281,11 @@ namespace SubtitleStudio
                     ? Lang.T("בלי אינטרנט ובלי מפתח · מותקן מודל אחד")
                     : Lang.F("בלי אינטרנט ובלי מפתח · מותקנים {0} מודלים", Theme.Ltr(got.ToString()));
             _local.Invalidate();
-            _groq.Sub = string.IsNullOrEmpty(Stt.GroqKey)
+            int qSpare = Stt.GroqKeys().Count - 1;
+            _groq.Sub = qSpare < 0
                 ? Lang.T("לא מוגדר · נותן עד 8 שעות תמלול ביום, בחינם")
-                : Lang.T("מוגדר · עד 8 שעות תמלול ביום");
+                : qSpare == 0 ? Lang.T("מוגדר · עד 8 שעות תמלול ביום")
+                : SpareLine(qSpare);
             // איפה העוזר עובד (22.11): על המחשב - כתוב ראשון בשורה
             _perms.Sub = (LocalAssist.On ? Lang.T("על המחשב (בטא)") + " · " : "") + AiPerms.Summary();
             _google.Invalidate();

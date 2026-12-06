@@ -160,7 +160,7 @@ namespace SubtitleStudio
             string b64 = Convert.ToBase64String(wav);
             // **יש מפתח של Groq - הוא ראשון:** ‏Whisper שם עונה בדרך כלל בפחות משנייה, ולמכסה שלו אין קשר לשיחה
             List<string> plan = new List<string>();
-            if (!string.IsNullOrEmpty(Stt.GroqKey)) plan.Add(GroqPlan);
+            if (Stt.GroqKeys().Count > 0) plan.Add(GroqPlan);
             plan.AddRange(HearModels);
             AiReply r = Ai.Race<AiReply>(plan.Count, HearHedgeMs, true,
                 delegate (int i)
@@ -288,7 +288,7 @@ namespace SubtitleStudio
             try
             {
                 ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768;
-                req = (HttpWebRequest)WebRequest.Create(Ai.EndpointRoot + StreamModel + ":streamGenerateContent?alt=sse&key=" + Uri.EscapeDataString(Ai.Key));
+                req = (HttpWebRequest)WebRequest.Create(Ai.EndpointRoot + StreamModel + ":streamGenerateContent?alt=sse&key=" + Uri.EscapeDataString(Ai.Active));
                 req.Method = "POST";
                 req.ContentType = "application/json; charset=utf-8";
                 req.Timeout = 60000;
@@ -356,7 +356,7 @@ namespace SubtitleStudio
             {
                 try
                 {
-                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create(Ai.EndpointRoot + model + ":generateContent?key=" + Uri.EscapeDataString(Ai.Key));
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create(Ai.EndpointRoot + model + ":generateContent?key=" + Uri.EscapeDataString(Ai.Active));
                     req.Method = "POST";
                     req.ContentType = "application/json; charset=utf-8";
                     req.Timeout = 90000;

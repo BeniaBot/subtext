@@ -802,6 +802,98 @@ $rp = $td.GetType().GetField('_replace', $IF).GetValue($td)
 Check 'תמלול: קטע מסומן - המתג פעיל, עם הזמנים; ו״למחוק״ מדבר על הקטע בלבד' ($rg.Enabled -and $td.FromMs -eq 20000 -and $td.ToMs -eq 45000 -and $rp.Text -match 'בקטע') ($rg.Text + ' | ' + $rp.Text)
 $td.Dispose()
 
+# ================= מפתחות לגיבוי (0.9) =================
+# בנימין: ״נגמר השימוש בזה, עובר לשימוש בזה. אפשר אפילו באותה הודעה עצמה״
+Write-Host 'מפתחות לגיבוי'
+function ReqLine($srv, $k) { $f = Join-Path $srv.Dir "req-$k.bin"; if (-not (Test-Path $f)) { return '' }; return ([Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($f))).Split("`n")[0] }
+function ReqText($srv, $k) { $f = Join-Path $srv.Dir "req-$k.bin"; if (-not (Test-Path $f)) { return '' }; return [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($f)) }
+
+# תשובה תקינה משלו: ``$ok`` של סעיף 2 נדרס באמצע הקובץ (בדיקה שהחזירה אמת/שקר)
+$okK = '{"task":"transcribe","language":"hebrew","duration":4.0,"text":"שלום לכולם","segments":[{"id":0,"start":0.0,"end":3.2,"text":" שלום לכולם","avg_logprob":-0.2,"compression_ratio":1.1,"no_speech_prob":0.01}]}'
+# Groq: השעתית של הדגם הראשון, ואז היומית של השני - **אותו קטע** ממשיך מיד במפתח השני
+$s = StartServer @((Resp 429 $hour 1200), (Resp 429 $day 50000), (Resp 200 $okK $null), (Resp 200 $okK $null))
+$p = NewProvider $s.Port
+$p.SpareOverride = [string[]]@('gsk_backup_456')
+$g1 = Chunk $p $audio ''
+$g2 = Chunk $p $audio ''
+$g2daily = $p.LastQuotaIsDaily
+$g3 = Chunk $p $audio ''
+StopServer $s
+Check 'Groq: שני הדגמים נגמרו במפתח הראשון - אותו קטע נשלח שוב מיד, במפתח לגיבוי, ומצליח' ($g2.Lines -ne $null -and -not $g2daily -and (ReqText $s 2) -match '(?im)^Authorization: Bearer gsk_backup_456') ((ReqLine $s 2) + ' daily=' + $g2daily + ' err=' + $g2.Error)
+Check 'Groq: הקטע הבא - ישר במפתח לגיבוי, בלי לנסות שוב את הראשון' ($g3.Lines -ne $null -and (ReqText $s 3) -match '(?im)^Authorization: Bearer gsk_backup_456') ''
+
+# Groq: המפתח הראשון נדחה (401) - הקטע ממשיך בשני
+$s = StartServer @((Resp 401 '{"error":{"message":"Invalid API Key","type":"invalid_request_error"}}' $null), (Resp 200 $okK $null))
+$p = NewProvider $s.Port
+$p.SpareOverride = [string[]]@('gsk_backup_456')
+$g4 = Chunk $p $audio ''
+StopServer $s
+Check 'Groq: מפתח שנדחה - אותו קטע במפתח לגיבוי' ($g4.Lines -ne $null -and (ReqText $s 1) -match '(?im)^Authorization: Bearer gsk_backup_456') $g4.Error
+# ובלי מפתח לגיבוי - כמו תמיד: ההודעה על המפתח
+$s = StartServer @((Resp 401 '{"error":{"message":"Invalid API Key","type":"invalid_request_error"}}' $null))
+$p = NewProvider $s.Port
+$g5 = Chunk $p $audio ''
+StopServer $s
+Check 'Groq: מפתח יחיד שנדחה - ההודעה על המפתח, בלי ניסיון נוסף' ($g5.Lines -eq $null -and $g5.Error -match 'המפתח') $g5.Error
+
+# גוגל: המכסה היומית נגמרת בכל הדגמים במפתח הראשון - **אותה בקשה** ממשיכה במפתח לגיבוי
+$aiK = T 'Ai'
+$nModels = $aiK.GetField('Models', $SF).GetValue($null).Length
+$perDayG = '{"error":{"code":429,"message":"You exceeded your current quota.","status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.QuotaFailure","violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}'
+$resp = @(); for ($q = 0; $q -lt $nModels; $q++) { $resp += (Resp 429 $perDayG $null) }
+$resp += (Resp 200 (GemText 'שלום מהגיבוי') $null); $resp += (Resp 200 (GemText 'שוב מהגיבוי') $null)
+$s = StartServer $resp
+$oldRootK = $aiK.GetField('EndpointRoot', $SF).GetValue($null); $oldKeyK = $aiK.GetField('Key', $SF).GetValue($null)
+$aiK.GetField('EndpointRoot', $SF).SetValue($null, "http://127.0.0.1:$($s.Port)/v1beta/models/")
+$aiK.GetField('Key', $SF).SetValue($null, 'key-main')
+$aiK.GetMethod('ForgetExhausted', $SF).Invoke($null, @())
+$aiK.GetMethod('SetSpare', $SF).Invoke($null, (Pack ([string[]]@('key-backup'))))
+function AskAi($text) {
+    $h = [Activator]::CreateInstance([Collections.Generic.List``1].MakeGenericType((T 'AiMsg')))
+    $m = [Activator]::CreateInstance((T 'AiMsg')); $m.Text = $text; $h.Add($m)
+    return $aiK.GetMethod('Send', $SF).Invoke($null, (Pack 'ענה קצר' $h $null $false))
+}
+$k1 = AskAi 'שלום'
+$k2 = AskAi 'שוב'
+$activeAfter = $aiK.GetMethod('Which', $SF).Invoke($null, (Pack ($aiK.GetProperty('Active', $SF).GetValue($null))))
+StopServer $s
+Check 'גוגל: המכסה היומית נגמרה בכל הדגמים במפתח הראשון - אותה בקשה ממשיכה במפתח לגיבוי, ועונה' ($k1.Ok -and $k1.Text -eq 'שלום מהגיבוי' -and (ReqLine $s $nModels) -match 'key=key-backup') ((ReqLine $s $nModels) + ' err=' + $k1.Error)
+Check 'גוגל: עד המעבר - כל הבקשות במפתח הראשון' ((ReqLine $s 0) -match 'key=key-main' -and (ReqLine $s ($nModels - 1)) -match 'key=key-main') ''
+Check 'גוגל: הבקשה הבאה - ישר במפתח לגיבוי, בלי לבזבז בקשה על הראשון' ($k2.Ok -and (ReqLine $s ($nModels + 1)) -match 'key=key-backup' -and $activeAfter -match 'גיבוי 1') ((ReqLine $s ($nModels + 1)) + ' active=' + $activeAfter)
+
+# גוגל: ״בדיקת חיבור״ בחלון בודקת רק את המפתח שבתיבה (OneKey) - בלי לעבור בשקט לגיבוי
+$aiK.GetField('OneKey', $SF).SetValue($null, $true)
+$k3 = AskAi 'בדיקה'
+$aiK.GetField('OneKey', $SF).SetValue($null, $false)
+Check 'גוגל: בדיקת מפתח - המפתח שנגמר נשאר ״נגמר״, בלי מעבר לגיבוי ובלי בקשה' ((-not $k3.Ok) -and $k3.QuotaDaily -and $k3.Error -match 'המכסה') $k3.Error
+
+# גוגל: המפתח הראשון נדחה (״API key not valid״) - אותה בקשה במפתח לגיבוי
+$aiK.GetMethod('ForgetExhausted', $SF).Invoke($null, @())
+$s = StartServer @((Resp 400 '{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}' $null), (Resp 200 (GemText 'עובד') $null))
+$aiK.GetField('EndpointRoot', $SF).SetValue($null, "http://127.0.0.1:$($s.Port)/v1beta/models/")
+$k4 = AskAi 'שלום'
+StopServer $s
+Check 'גוגל: מפתח שנדחה - אותה בקשה במפתח לגיבוי' ($k4.Ok -and $k4.Text -eq 'עובד' -and (ReqLine $s 1) -match 'key=key-backup') ((ReqLine $s 1) + ' err=' + $k4.Error)
+# כל המפתחות נגמרו - ההודעה אומרת ״בכל 2 המפתחות״
+$aiK.GetMethod('ForgetExhausted', $SF).Invoke($null, @())
+$resp = @(); for ($q = 0; $q -lt (2 * $nModels); $q++) { $resp += (Resp 429 $perDayG $null) }
+$s = StartServer $resp
+$aiK.GetField('EndpointRoot', $SF).SetValue($null, "http://127.0.0.1:$($s.Port)/v1beta/models/")
+$k5 = AskAi 'שלום'
+StopServer $s
+Check 'גוגל: כל המפתחות נגמרו - ״בכל 2 המפתחות״, ובלי בקשות מיותרות' ((-not $k5.Ok) -and $k5.Error -match 'המפתחות' -and -not (Test-Path (Join-Path $s.Dir "req-$(2 * $nModels).bin"))) $k5.Error
+$aiK.GetMethod('SetSpare', $SF).Invoke($null, (Pack ([string[]]@())))
+$aiK.GetMethod('ForgetExhausted', $SF).Invoke($null, @())
+$aiK.GetField('EndpointRoot', $SF).SetValue($null, $oldRootK); $aiK.GetField('Key', $SF).SetValue($null, $oldKeyK)
+
+# ההגדרות: המפתחות לגיבוי נשמרים מוצפנים, כל אחד לבד, וחוזרים כמו שהם
+$setT = T 'Settings'
+$enc = $setT.GetMethod('ProtectList', $SF).Invoke($null, (Pack ([Collections.Generic.List[string]]@('key-1', 'key-2'))))
+$dec = $setT.GetMethod('UnprotectList', $SF).Invoke($null, (Pack $enc))
+Check 'הגדרות: מפתחות לגיבוי - מוצפנים (לא גלויים בקובץ) וחוזרים כמו שהם' ($enc -notmatch 'key-1' -and $dec.Count -eq 2 -and $dec[0] -eq 'key-1' -and $dec[1] -eq 'key-2') ("count=" + $dec.Count)
+$parse = (T 'SpareKeysDlg').GetMethod('Parse', $SF).Invoke($null, (Pack "key-a`r`n`r`n key-b , key-a`r`nkey-main" 'key-main'))
+Check 'חלון המפתחות: שורה/רווח/פסיק מפרידים; בלי ריקים, כפולים והראשי' ($parse.Count -eq 2 -and $parse[0] -eq 'key-a' -and $parse[1] -eq 'key-b') ($parse -join '|')
+
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host ""
 Write-Host ("{0} passed, {1} failed" -f $pass, $fail)

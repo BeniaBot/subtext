@@ -810,6 +810,12 @@ namespace SubtitleStudio
                 if (r.Ok || StopToken.Here || Active == key) break;
                 Log("אותה בקשה - במפתח " + Which(Active));
             }
+            // המפתח האחרון מיצה את הדגם האחרון באמצע הבקשה: ההודעה היא על כל המפתחות, לא על הדגם הזה
+            if (!r.Ok && !StopToken.Here && LastQuotaIsDaily && AllKeys().Count > 1 && KeysLeft() == 0)
+            {
+                r.Error = AllOutText();
+                LastError = r.Error;
+            }
             return r;
         }
 

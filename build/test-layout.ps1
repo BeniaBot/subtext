@@ -254,6 +254,8 @@ $dialogs = @(
     @{ n = 'Dictionary'; needsMedia = $false; make = { NewOf 'DictDlg' @() } },
     @{ n = 'AiPerms';    needsMedia = $false; make = { NewOf 'AiPermsDlg' @() } },
     @{ n = 'GroqSetup';  needsMedia = $false; make = { NewOf 'GroqSetupDlg' @() } },
+    @{ n = 'SpareKeys';  needsMedia = $false; make = { NewOf 'SpareKeysDlg' @($false) } },
+    @{ n = 'SpareKeysGroq'; needsMedia = $false; make = { NewOf 'SpareKeysDlg' @($true) } },
     @{ n = 'SpellSetup'; needsMedia = $false; make = { NewOf 'SpellSetupDlg' @() } },
     @{ n = 'LocalSetup'; needsMedia = $false; make = { NewOf 'LocalSetupDlg' @() } },
     @{ n = 'Storage';    needsMedia = $false; make = { NewOf 'StorageDlg' @() } },

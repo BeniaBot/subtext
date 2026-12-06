@@ -78,6 +78,8 @@ $dialogs = @(
     @{ n = 'AiPerms';     make = { NewOf 'AiPermsDlg' @() } },
     @{ n = 'AiSetup';     make = { NewOf 'AiSetupDlg' @() } },
     @{ n = 'GroqSetup';   make = { NewOf 'GroqSetupDlg' @() } },
+    @{ n = 'SpareKeys';   make = { NewOf 'SpareKeysDlg' @($false) } },
+    @{ n = 'SpareKeysGroq'; make = { NewOf 'SpareKeysDlg' @($true) } },
     @{ n = 'SpellSetup';  make = { NewOf 'SpellSetupDlg' @() } },
     @{ n = 'LocalSetup';  make = { NewOf 'LocalSetupDlg' @() } },
     @{ n = 'Storage';     make = { NewOf 'StorageDlg' @() } },

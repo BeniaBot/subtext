@@ -200,6 +200,10 @@ $forms = @(
     @{ n = 'Help';        make = { NewOf 'HelpDlg' @() } },
     @{ n = 'AiSetup';     make = { NewOf 'AiSetupDlg' @() } },
     @{ n = 'GroqSetup';   make = { NewOf 'GroqSetupDlg' @() } },
+    # מפתחות לגיבוי (0.9): החלון עם שני מפתחות לדוגמה (גוגל) וריק (Groq), והכפתור בחלון המפתח כשיש
+    @{ n = 'SpareKeys';   make = { $sp = (TY 'Ai').GetMethod('SetSpare', $ST); [void]$sp.Invoke($null, @(,[string[]]@('AIzaSyD-example-backup-key-1-abcdefghij', 'AIzaSyD-example-backup-key-2-klmnopqrst'))); $d = NewOf 'SpareKeysDlg' @($false); [void]$sp.Invoke($null, @(,[string[]]@())); $d } },
+    @{ n = 'SpareKeysGroq'; make = { NewOf 'SpareKeysDlg' @($true) } },
+    @{ n = 'AiSetupSpare'; make = { $sp = (TY 'Ai').GetMethod('SetSpare', $ST); [void]$sp.Invoke($null, @(,[string[]]@('AIzaSyD-example-backup-key-1-abcdefghij', 'AIzaSyD-example-backup-key-2-klmnopqrst'))); $d = NewOf 'AiSetupDlg' @(); [void]$sp.Invoke($null, @(,[string[]]@())); $d } },
     @{ n = 'SpellSetup';  make = { NewOf 'SpellSetupDlg' @() } },
     @{ n = 'LocalSetup';  make = { NewOf 'LocalSetupDlg' @() } },
     @{ n = 'Storage';     make = { NewOf 'StorageDlg' @() } },

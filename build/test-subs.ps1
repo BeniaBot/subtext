@@ -692,6 +692,67 @@ $looks = (@($fzl | ForEach-Object { '' + $_.Look + $(if ($_.Kind) { 'f' } else {
 [void]$fdT.GetMethod('Undo', $IN).Invoke($fd, @()); $back = $fdT.GetProperty('Zones', $IN).GetValue($fd).Count
 Rep 'face areas all at once: one look for all, delete all - the hand-marked one untouched; Ctrl+Z brings them back' ($looks -eq '2m,1f,1f,1f' -and $left -eq 1 -and $back -eq 4) ("looks {0}; after delete {1}; after undo {2}" -f $looks, $left, $back)
 $fd.Dispose()
+# ״רק כשיש טקסט בווידאו״ (0.8.52, `TextLines`): בנימין - ״עדיף שיהיה חסר טשטוש מאשר שיהיה טשטוש מיותר״. תמונות סינתטיות: כתובית בהירה עם
+# מתאר על רקע עמוס, טקסט כהה על פס בהיר - כן; גדר (עמודים זהים ברווחים שווים), עלים, רעש - לא. ווידאו עם כתובית בין 2 ל-4 - הזמנים.
+$vtT = TY 'VideoText'
+function VtHas([Drawing.Bitmap]$bmp, [Drawing.RectangleF]$area) {
+    $c = $vtT.GetMethod('Crop', $ST).Invoke($null, @($area, $bmp.Width, $bmp.Height))
+    $d = $bmp.LockBits($c, [Drawing.Imaging.ImageLockMode]::ReadOnly, [Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $buf = [byte[]]::new($c.Width * $c.Height * 3)
+    for ($y = 0; $y -lt $c.Height; $y++) { [Runtime.InteropServices.Marshal]::Copy([IntPtr]($d.Scan0.ToInt64() + [long]$y * $d.Stride), $buf, $y * $c.Width * 3, $c.Width * 3) }
+    $bmp.UnlockBits($d)
+    $pa = [object[]]::new(3); $pa[0] = $buf; $pa[1] = [int]$c.Width; $pa[2] = [int]$c.Height
+    return [bool]$vtT.GetMethod('HasText', $ST).Invoke($null, $pa)
+}
+function VtBusy($seed) {
+    $b = New-Object Drawing.Bitmap 960, 540, ([Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $g = [Drawing.Graphics]::FromImage($b); $r = New-Object Random $seed
+    $g.Clear([Drawing.Color]::FromArgb(70, 90, 60))
+    for ($i = 0; $i -lt 900; $i++) {
+        $br = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb($r.Next(20, 200), $r.Next(40, 200), $r.Next(20, 160)))
+        $g.FillEllipse($br, $r.Next(-20, 960), $r.Next(-20, 540), $r.Next(6, 40), $r.Next(6, 40)); $br.Dispose()
+    }
+    $g.Dispose(); return $b
+}
+$vtBottom = New-Object Drawing.RectangleF 0.05, 0.72, 0.9, 0.22
+$vtFull = New-Object Drawing.RectangleF 0, 0, 1, 1
+$vb = VtBusy 7; $g = [Drawing.Graphics]::FromImage($vb); $g.SmoothingMode = 'AntiAlias'
+$vp = New-Object Drawing.Drawing2D.GraphicsPath; $vsf = New-Object Drawing.StringFormat; $vsf.Alignment = 'Center'; $vsf.FormatFlags = 'DirectionRightToLeft'
+$vp.AddString('זו כתובית שצרובה בווידאו המקורי', (New-Object Drawing.FontFamily 'Arial'), 1, 34, (New-Object Drawing.RectangleF 0, 430, 960, 50), $vsf)
+$g.DrawPath((New-Object Drawing.Pen ([Drawing.Color]::Black), 4), $vp); $g.FillPath([Drawing.Brushes]::White, $vp); $g.Dispose()
+$vSub = VtHas $vb $vtBottom; $vb.Dispose()
+$vb = VtBusy 8; $g = [Drawing.Graphics]::FromImage($vb); $g.TextRenderingHint = 'AntiAlias'
+$g.FillRectangle((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(240, 240, 232))), 96, 425, 768, 50)
+$g.DrawString('Breaking news on the bottom bar', (New-Object Drawing.Font 'Arial', 24), [Drawing.Brushes]::Black, 230, 433); $g.Dispose()
+$vDark = VtHas $vb $vtBottom; $vb.Dispose()
+$vb = VtBusy 9; $g = [Drawing.Graphics]::FromImage($vb)
+for ($x = 20; $x -lt 940; $x += 16) { $g.FillRectangle([Drawing.Brushes]::WhiteSmoke, $x, 400, 6, 60) }
+$g.FillRectangle([Drawing.Brushes]::WhiteSmoke, 20, 410, 920, 5); $g.FillRectangle([Drawing.Brushes]::WhiteSmoke, 20, 445, 920, 5); $g.Dispose()
+$vFence = VtHas $vb $vtBottom; $vb.Dispose()
+$vb = VtBusy 10; $vLeaves = VtHas $vb $vtFull; $vb.Dispose()
+$vb = New-Object Drawing.Bitmap 960, 540, ([Drawing.Imaging.PixelFormat]::Format24bppRgb)
+$vd = $vb.LockBits((New-Object Drawing.Rectangle 0, 0, 960, 540), 'WriteOnly', 'Format24bppRgb'); $vn = [byte[]]::new($vd.Stride * 540); (New-Object Random 11).NextBytes($vn)
+[Runtime.InteropServices.Marshal]::Copy($vn, 0, $vd.Scan0, $vn.Length); $vb.UnlockBits($vd)
+$vNoise = VtHas $vb $vtFull; $vb.Dispose()
+Rep 'text in the video: a light subtitle on a busy picture and dark text on a light bar - yes; a fence, leaves, noise - no' ($vSub -and $vDark -and -not $vFence -and -not $vLeaves -and -not $vNoise) ("subtitle {0}, dark bar {1}; fence {2}, leaves {3}, noise {4}" -f $vSub, $vDark, $vFence, $vLeaves, $vNoise)
+# מהמבטים לזמנים: מבט אחד לבד - לא; הפסקה של עד שנייה - אותו טקסט; מבט אחד לפני ואחרי
+$vfl = [System.Collections.Generic.List[bool]]::new()
+foreach ($c in '0010000111101111000000000011'.ToCharArray()) { $vfl.Add($c -eq '1') }
+$vspa = [object[]]::new(3); $vspa[0] = $vfl; $vspa[1] = [long]0; $vspa[2] = [long]250
+$vsp = $vtT.GetMethod('Spans', $ST).Invoke($null, $vspa)
+$vspT = (@($vsp | ForEach-Object { '' + $_[0] + '-' + $_[1] })) -join ' '
+Rep 'text in the video: one look alone is dropped, a pause up to a second is bridged, a look before and after' ($vspT -eq '1500-4000 6250-7000') $vspT
+# ווידאו: רקע עמוס שזז, כתובית בין 2 ל-4 שניות
+[IO.File]::WriteAllText((Join-Path $dir 'vt.txt'), 'זו כתובית שצרובה בווידאו המקורי', (New-Object Text.UTF8Encoding $false))
+$vtVf = "noise=alls=60:allf=t,drawtext=fontfile='C\:/Windows/Fonts/arial.ttf':textfile=vt.txt:fontsize=30:fontcolor=white:borderw=3:bordercolor=black:x=(w-tw)/2:y=h*0.8:enable='between(t,2,4)'"
+Push-Location $dir; & $ffx -nostdin -hide_banner -loglevel error -y -f lavfi -i 'color=c=0x506040:s=640x360:d=6:r=25' -vf $vtVf -c:v libx264 -preset ultrafast vt.mp4; Pop-Location
+$vmi = ProbeIt (Join-Path $dir 'vt.mp4')
+$vfa = [object[]]::new(8); $vfa[0] = [string](Join-Path $dir 'vt.mp4'); $vfa[1] = $vmi; $vfa[2] = $vtBottom; $vfa[3] = [long]0; $vfa[4] = [long]0
+$vsw = [Diagnostics.Stopwatch]::StartNew()
+$vres = $vtT.GetMethod('Find', $ST).Invoke($null, $vfa)
+$vresT = (@($vres | ForEach-Object { '' + $_[0] + '-' + $_[1] })) -join ' '
+$vOk = $vres -ne $null -and $vres.Count -eq 1 -and $vres[0][0] -ge 1500 -and $vres[0][0] -le 2000 -and $vres[0][1] -ge 4000 -and $vres[0][1] -le 4500
+Rep 'text in the video: a subtitle burned in from 2s to 4s - found there, and nowhere else' $vOk ("{0} ({1:0.0}s) {2}" -f $vresT, $vsw.Elapsed.TotalSeconds, $vfa[7])
 Write-Host ''
 Write-Host ('{0} passed, {1} failed' -f $ok, $bad)
 if ($bad -gt 0) { exit 1 }

@@ -7,21 +7,23 @@ using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace SubtitleStudio
 {
     /// <summary>**״רק כשיש טקסט בווידאו״** (0.8.52; בקשה של ״טופ״ מ-0.8.31: ״אם יש טקסט מתחת אז לפעמים לא רואים את הכתוביות״ - פס כותרת של ערוץ).
-    /// הטשטוש שמתחת לכתוביות נדלק רק כשבאזור שלו יש טקסט שצרוב בווידאו. הזיהוי - כמו `BurnedSubs`, בלי רשת: ״קווים של אות״ (פיקסל בהיר
-    /// ליד כהה) במשבצות של 8x8, בתמונה שהוקטנה לרוחב 960. **בלי להוריד את מה שדולק תמיד** (שם - לוגו בין כתוביות): כאן טקסט שתמיד
-    /// שם = טשטוש תמיד. לפני הצריבה (`Find`, שלב ראשון באותו חלון התקדמות - `FfJob.Before`), ובתצוגה - על הפריים שעל המסך (`FrameHasText`).</summary>
+    /// הטשטוש שמתחת לכתוביות נדלק רק כשבאזור שלו יש טקסט שצרוב בווידאו. הזיהוי - `TextLines` (״שורת אותיות״, בלי רשת), בתמונה שהוקטנה
+    /// לרוחב 960. **בלי להוריד את מה שדולק תמיד** (שם - לוגו בין כתוביות): כאן טקסט שתמיד שם = טשטוש תמיד. לפני הצריבה (`Find`, שלב ראשון
+    /// באותו חלון התקדמות - `FfJob.Before`), ובתצוגה - על הפריים שעל המסך (`FrameHasText`). בנימין: ״עדיף שיהיה חסר טשטוש מאשר שיהיה
+    /// טשטוש מיותר״ - בספק, לא.</summary>
     internal static class VideoText
     {
         /// <summary>מבטים בשנייה.</summary>
         public const int Fps = 4;
         /// <summary>הרוחב שבו בודקים (כמו `BurnedSubs.StripW`) - בגודל הזה אות של כתובית היא כמה פיקסלים, וה״קו״ (שני פיקסלים) מתאים.</summary>
         public const int Width = 960;
-        /// <summary>טקסט = לפחות כך משבצות דולקות (כמו `BurnedSubs.MinCells`; מילה אחת היא ~15).</summary>
-        public static int MinCells = BurnedSubs.MinCells;
+        /// <summary>כמה פריימים נבדקים יחד (כל אחד בחוט משלו).</summary>
+        public const int Batch = 16;
 
         /// <summary>האזור בתמונה ברוחב `Width` - זוגי ובתוכה; ריק כשקטן מ-16.</summary>
         internal static Rectangle Crop(RectangleF area, int sw, int sh)
@@ -35,9 +37,7 @@ namespace SubtitleStudio
         /// <summary>האם יש טקסט ב-<paramref name="bgr"/> (תמונה של האזור בלבד, בקנה המידה של `Width`).</summary>
         internal static bool HasText(byte[] bgr, int w, int h)
         {
-            int count;
-            BurnedSubs.Mask(bgr, w, h, Math.Max(1, w / 8), Math.Max(1, h / 8), out count);
-            return count >= MinCells;
+            return TextLines.Has(bgr, w, h);
         }
 
         /// <summary>**בתצוגה:** האם באזור של הפריים שעל המסך יש טקסט. הפריים מוקטן/מוגדל לקנה המידה של `Width` לפני הבדיקה.</summary>
@@ -93,7 +93,12 @@ namespace SubtitleStudio
             List<bool> flags = new List<bool>();
             long step = 1000 / Fps;
             int frameBytes = c.Width * c.Height * 3;
-            byte[] buf = new byte[frameBytes];
+            byte[][] bufs = new byte[Batch][];
+            for (int i = 0; i < Batch; i++) bufs[i] = new byte[frameBytes];
+            bool[] got1 = new bool[Batch];
+            int cw = c.Width, ch = c.Height;
+            ParallelOptions po = new ParallelOptions();
+            po.MaxDegreeOfParallelism = Math.Max(1, Math.Min(6, Environment.ProcessorCount - 1));
             ProcessStartInfo psi = new ProcessStartInfo(Ff.Exe, a.ToString());
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
@@ -111,19 +116,27 @@ namespace SubtitleStudio
                     Stream s = p.StandardOutput.BaseStream;
                     try
                     {
-                        while (true)
+                        bool end = false;
+                        while (!end)
                         {
                             if (job != null && job.Cancelled) { error = Lang.T("בוטל"); return null; }
-                            int got = 0;
-                            while (got < frameBytes)
+                            int have = 0;
+                            while (have < Batch)
                             {
-                                int n = s.Read(buf, got, frameBytes - got);
-                                if (n <= 0) break;
-                                got += n;
+                                int got = 0;
+                                while (got < frameBytes)
+                                {
+                                    int n = s.Read(bufs[have], got, frameBytes - got);
+                                    if (n <= 0) break;
+                                    got += n;
+                                }
+                                if (got < frameBytes) { end = true; break; }
+                                have++;
                             }
-                            if (got < frameBytes) break;
-                            flags.Add(HasText(buf, c.Width, c.Height));
-                            if (progress != null && flags.Count % 20 == 0 && to > from)
+                            if (have == 0) break;
+                            Parallel.For(0, have, po, delegate (int i) { got1[i] = HasText(bufs[i], cw, ch); });
+                            for (int i = 0; i < have; i++) flags.Add(got1[i]);
+                            if (progress != null && to > from)
                                 progress(Math.Min(1, flags.Count * step / (double)(to - from)),
                                     Lang.F("מחפש טקסט באזור הטשטוש · {0}", Theme.Ltr(Tc.Short(from + flags.Count * step))));
                         }

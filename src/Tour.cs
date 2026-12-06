@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Drawing.Text;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -589,6 +590,7 @@ namespace SubtitleStudio
             using (Bitmap tmp = new Bitmap(1, 1))
             using (Graphics mg = Graphics.FromImage(tmp))
             {
+                mg.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;   // מודדים באותה איכות שמציירים (למטה)
                 if (b.Counter != null || b.VoiceIcon || b.VoiceRow) headH = (int)S(24);
                 th = Measure(mg, b.Title, tf, iw);
                 bh = Measure(mg, b.Body, bf, iw);
@@ -619,12 +621,20 @@ namespace SubtitleStudio
 
             using (Bitmap content = new Bitmap(w, h, PixelFormat.Format24bppRgb))
             {
-                using (Graphics g = Graphics.FromImage(content))
+                // **במאגר של GDI, לא ישר על התמונה** (6.12): ‏TextRenderer על Graphics של Bitmap כותב דרך DC זמני, והאותיות הוחלקו מול רקע
+                // שחור - שוליים אפורים סביב ״הבא״ הלבן. ‏BufferedGraphics הוא DIB אמיתי עם מה שכבר צויר (כמו כל פקד בתוכנה), ומועתק לתמונה בסוף.
+                using (BufferedGraphicsContext bctx = new BufferedGraphicsContext())
+                using (Graphics screen = Graphics.FromHwnd(IntPtr.Zero))
+                using (BufferedGraphics buf = bctx.Allocate(screen, new Rectangle(0, 0, w, h)))
                 {
+                    Graphics g = buf.Graphics;
                     using (LinearGradientBrush lg = new LinearGradientBrush(new Rectangle(0, -1, w, h + 2), BubbleTop, BubbleBottom, LinearGradientMode.Vertical))
                         g.FillRectangle(lg, 0, 0, w, h);
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    // **החלקה אפורה, לא ClearType** (בנימין, 6.12: ״במילה ׳הבא׳ יש הצללה מוזרה וקווים שחורים״). ‏TextRenderer לוקח את
+                    // איכות הגופן מה-Hint הזה; ClearType בתמונה מחוץ למסך, שעוברת לשכבה, השאיר שוליים צבעוניים וכהים סביב טקסט לבן.
+                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
                     float y = hero ? S(14) : P;
                     StringFormat wrap = hero ? WrapCenter() : Wrap();
                     if (headH > 0)
@@ -733,6 +743,7 @@ namespace SubtitleStudio
                             hits.Add(new Hit(r, bt[0], "l"));
                         }
                     }
+                    using (Graphics cg = Graphics.FromImage(content)) buf.Render(cg);
                 }
                 Bitmap outB = new Bitmap(w, h, PixelFormat.Format32bppArgb);
                 using (Graphics g = Graphics.FromImage(outB))

@@ -54,7 +54,7 @@
 * **צרובות בתמונה** - נראות בכל נגן ובכל טלפון, ועברית מימין לשמאל כמו שצריך.
 * **ערוץ נפרד** - כתוביות שאפשר להדליק ולכבות.
 * **עיצוב** - גופן, גודל, צבע, מתאר, ורקע חצי שקוף מאחורי הטקסט. מה שרואים בחלון העיצוב - זה מה שנצרב.
-* **טשטוש אזור** - טקסט שכבר צרוב בווידאו מפריע לקרוא? מסמנים אותו בגרירה, והוא מיטשטש: כל הזמן, או רק כשיש כתובית.
+* **טשטוש וצנזורה** - טקסט שצרוב בווידאו, שלט או פנים: מסמנים בגרירה, או ״למצוא פנים״ - והטשטוש הולך איתן. כל הזמן, רק כשיש כתובית, או רק כשיש טקסט בווידאו.
 
 <div align="center">
 <img src="docs/screenshots/style.png" width="560" alt="חלון העיצוב: כתובית עם רקע חצי שקוף מעל פס של טקסט צרוב שמטושטש, ומתחת הגופן, הצבעים, הרקע והטשטוש">
@@ -172,7 +172,7 @@ Built for Hebrew (right‑to‑left done properly), with a complete English inte
 * **Work on part of the video** - mark a section (`I` / `O`) and transcription, translation, timing and auto‑fix run on it alone.
 * **Fix out‑of‑sync subtitles** by pointing at where a line is actually spoken, and **check** for overlaps, reading speed, long lines and spelling.
 * **Burn** the subtitles into the picture, or add them as a separate track. Font, size, colour, outline and a semi‑transparent box behind the text - what the style window shows is what gets burned.
-* **Blur an area** - text already burned into the video getting in the way? Drag over it, and it's blurred: all the time, or only while a subtitle is on screen.
+* **Blur and censor** - burned‑in text, a sign or faces: drag over it, or press "Find faces" and the blur follows them. All the time, only while a subtitle is on screen, or only while there is text in the video.
 * **Cut** several sections at once on the waveform - keep or remove, hear the result first, or save each section to its own file. MP3, WAV and the like are cut without re‑encoding, and the subtitles move with the video.
 * Volume, noise reduction, extract the audio, convert, rotate, speed, reverse, GIF, and shrink to a target size.
 

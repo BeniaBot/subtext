@@ -555,15 +555,22 @@ namespace SubtitleStudio
             int iw = w - 2 * P;
             Font tf = Theme.F(12.5f, FontStyle.Bold), bf = Theme.Ui, sf = Theme.SmallBold, btnF = Theme.UiBold;
             int headH = 0, th, bh, voiceH = b.VoiceRow ? (int)S(40) : 0, btnH = (int)S(36);
+            bool hasLink = false, linkRow = false;
             using (Bitmap tmp = new Bitmap(1, 1))
             using (Graphics mg = Graphics.FromImage(tmp))
             {
                 if (b.Counter != null || b.VoiceIcon) headH = (int)S(24);
                 th = Measure(mg, b.Title, tf, iw);
                 bh = Measure(mg, b.Body, bf, iw);
+                // בועה צרה (חלון קטן, אנגלית): הקישור ״יציאה״ יורד לשורה משלו במקום להידחס על הכפתורים
+                float need = 0;
+                foreach (string[] bt in b.Buttons)
+                    if (bt[2] == "l") { need += TextW(mg, bt[1], Theme.Ui) + S(16) + S(12); hasLink = true; }
+                    else need += Math.Max(S(88), TextW(mg, bt[1], btnF) + S(30)) + S(8);
+                linkRow = hasLink && need > iw + S(8);
             }
             int h = P + (headH > 0 ? headH + (int)S(6) : 0) + th + (bh > 0 ? (int)S(8) + bh : 0) + (voiceH > 0 ? (int)S(14) + voiceH : 0)
-                    + (b.Buttons.Count > 0 ? (int)S(20) + btnH : 0) + P;
+                    + (b.Buttons.Count > 0 ? (int)S(20) + btnH : 0) + (linkRow ? (int)S(32) : 0) + P;
 
             Color bg = Theme.Panel;
             using (Bitmap content = new Bitmap(w, h, PixelFormat.Format24bppRgb))
@@ -646,7 +653,8 @@ namespace SubtitleStudio
                         {
                             if (bt[2] != "l") continue;
                             float lw = TextW(g, bt[1], Theme.Ui) + S(16);
-                            RectangleF r = Lead(w, new RectangleF(w - P - lw + S(8), y, lw, btnH));
+                            RectangleF r = Lead(w, linkRow ? new RectangleF(w - P - lw + S(8), y + btnH + S(2), lw, S(30))
+                                                           : new RectangleF(w - P - lw + S(8), y, lw, btnH));
                             bool hot = _hover == bt[0];
                             Theme.Str(g, bt[1], Theme.Ui, hot ? Theme.Text : Theme.TextDim, r, Theme.SfCenter);
                             if (hot)

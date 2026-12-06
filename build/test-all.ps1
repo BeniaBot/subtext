@@ -37,7 +37,7 @@ $expect = [ordered]@{
     'fuzz' = 11; 'long' = 15; 'stt' = 146; 'errors' = 41; 'buttons' = 14
     'source' = 9; 'audio' = 30; 'qa' = 106; 'spell' = 76; 'release' = 67; 'settings' = 19; 'subs' = 81; 'cut' = 57; 'import' = 34; 'assistant' = 104; 'chatflow' = 52; 'local' = 166; 'gif' = 64; 'convert' = 61
     # name@en = the same package with -Lang en: the whole layout is mirrored there
-    'buttons@en' = 14; 'layout@en' = 125; 'screens@en' = 45
+    'buttons@en' = 14; 'layout@en' = 125; 'screens@en' = 45; 'tour' = 75; 'tour@en' = 75
 }
 $names = @($expect.Keys)
 if ($Only -ne '') { $names = @($Only -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' }) }

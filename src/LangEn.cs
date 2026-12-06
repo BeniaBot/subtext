@@ -2271,6 +2271,7 @@ namespace SubtitleStudio
             "לא עובד: {0}. {1}", "Not working: {0}. {1}",
             "מוגדר · ועוד מפתח אחד לגיבוי", "Set up · plus one backup key",
             "מוגדר · ועוד {0} מפתחות לגיבוי", "Set up · plus {0} backup keys",
+            "מדביקים כאן מפתח, ובשורה הבאה עוד אחד", "Paste a key here, and another one on the next line",
         };
 
         public static void Fill(Dictionary<string, string> d)

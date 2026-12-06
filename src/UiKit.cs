@@ -768,13 +768,68 @@ namespace SubtitleStudio
 
         public static string Text(double v) { return Theme.Ltr(Plain(v)); }
     }
+    /// <summary>**תיבה של כמה שורות שמציירת את הטקסט המנחה בעצמה** (7.12.2026). ווינדוס לא מציגה ``EM_SETCUEBANNER`` בתיבה כזאת, ועד כאן
+    /// ״הדביקו כאן את הטקסט...״ ב״טקסט לכתוביות״ לא נראה אף פעם (צילום חי). ניסיון קודם צויר ב-`Field.OnPaint` - **מתחת** לתיבה, שכיסתה אותו.
+    /// כאן: אחרי כל WM_PAINT של התיבה, כשהיא ריקה - בצד שבו הכתיבה מתחילה, גם בזמן מיקוד (כמו בשורה אחת: ``EM_SETCUEBANNER`` עם 1).</summary>
+    internal class CueBox : TextBox
+    {
+        private string _cue = "";
+        internal string Cue { get { return _cue; } set { _cue = value ?? ""; if (IsHandleCreated) Invalidate(); } }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct RECT { public int Left, Top, Right, Bottom; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, ref RECT r);
+        private const int WM_PAINT = 0x000F, EM_GETRECT = 0x00B2;
+
+        internal bool ShowsCue { get { return Multiline && TextLength == 0 && _cue.Length > 0; } }
+
+        /// <summary>הכתיבה מתחילה מימין: ``TextAlign`` לוגי - בתיבה מימין לשמאל Left = תחילת השורה = ימין (`Theme.FitDirection`).</summary>
+        internal bool CueOnRight { get { return (RightToLeft == RightToLeft.Yes) != (TextAlign == HorizontalAlignment.Right); } }
+
+        /// <summary>המלבן של הטקסט (``EM_GETRECT``) - הרמז מתחיל בדיוק איפה שהאות הראשונה תופיע.</summary>
+        internal Rectangle CueRect()
+        {
+            RECT r = new RECT();
+            if (IsHandleCreated) SendMessage(Handle, EM_GETRECT, IntPtr.Zero, ref r);
+            Rectangle box = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+            return box.Width > 0 && box.Height > 0 ? box : ClientRectangle;
+        }
+
+        protected override void OnTextChanged(EventArgs e)
+        {
+            base.OnTextChanged(e);
+            if (Multiline) Invalidate();                              // הרמז נעלם (או חוזר) בכל התיבה, לא רק במה שהשתנה
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg == WM_PAINT && ShowsCue && IsHandleCreated) PaintCue();
+        }
+
+        private void PaintCue()
+        {
+            try
+            {
+                // הצד - לפי התיבה (איפה שהסמן יעמוד); סדר הקריאה - לפי הרמז עצמו: רמז עברי בתיבה של מפתחות לועזיים (משמאל) נשאר משפט עברי
+                TextFormatFlags f = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPadding;
+                f |= CueOnRight ? TextFormatFlags.Right : TextFormatFlags.Left;
+                if (Theme.CenterRtl(_cue)) f |= TextFormatFlags.RightToLeft;
+                using (Graphics g = Graphics.FromHwnd(Handle))
+                    TextRenderer.DrawText(g, _cue, Font, CueRect(), Theme.TextFaint, f);
+            }
+            catch { }
+        }
+    }
+
     /// <summary>תיבת טקסט עם מסגרת מעוצבת.</summary>
     internal class Field : SurfaceControl
     {
         public TextBox Box;
         private string _placeholder = "";
 
-        /// <summary>טקסט רמז בתוך התיבה (מוצג על ידי ווינדוס עצמה).</summary>
+        /// <summary>טקסט רמז בתוך התיבה: בשורה אחת - ווינדוס (``EM_SETCUEBANNER``); בכמה שורות - `CueBox` מצייר אותו.</summary>
         public string Placeholder
         {
             get { return _placeholder; }
@@ -789,6 +844,8 @@ namespace SubtitleStudio
         {
             try
             {
+                CueBox cb = Box as CueBox;
+                if (cb != null && cb.Multiline) { cb.Cue = _placeholder; return; }
                 if (Box != null && Box.IsHandleCreated)
                     Native.SendMessage(Box.Handle, Native.EM_SETCUEBANNER, (IntPtr)1, _placeholder);
             }
@@ -830,7 +887,7 @@ namespace SubtitleStudio
         public Field(bool multiline)
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-            Box = new TextBox();
+            Box = multiline ? new CueBox() : new TextBox();
             Box.BorderStyle = BorderStyle.None;
             Box.BackColor = Theme.PanelAlt;
             Box.ForeColor = Theme.Text;
@@ -872,9 +929,6 @@ namespace SubtitleStudio
             // שדה שקוע עם טבעת כחולה בזמן כתיבה (Surface.Inset). עד 0.8.1: קו Border
             // כמעט בצבע השדה, וקו כחול של 1.6 פיקסל שנמרח על שלושה.
             Surface.Inset(g, new RectangleF(0, 0, Width, Height), Theme.S(7), Theme.PanelAlt, Box.Focused, 0f);
-            if (Box.Multiline && Box.Text.Length == 0 && !string.IsNullOrEmpty(_placeholder) && !Box.Focused)
-                Theme.Str(g, _placeholder, Theme.Ui, Theme.TextFaint,
-                    new RectangleF(Theme.S(11), Theme.S(4), Width - Theme.S(22), Theme.S(26)), Theme.SfUi);
         }
     }
 

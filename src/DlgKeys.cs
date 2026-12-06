@@ -38,7 +38,7 @@ namespace SubtitleStudio
             Section(Lang.T("מפתח בכל שורה"));
             _list = new Field(true);
             _list.Ltr = true;
-            // בלי Placeholder: בתיבה של כמה שורות ווינדוס לא מציגה אותו (EM_SETCUEBANNER) - נבדק בצילום חי
+            _list.Placeholder = Lang.T("מדביקים כאן מפתח, ובשורה הבאה עוד אחד");
             List<string> now = new List<string>();
             List<string> src = groq ? Stt.GroqSpare : Ai.Spare;
             lock (src) now.AddRange(src);

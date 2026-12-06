@@ -2346,7 +2346,6 @@ OGG - קטן מאוד, לא כל נגן פותח	OGG - very small, not every pla
 כשהמכסה של המפתח הראשי נגמרת, התוכנה עוברת לבד למפתח הבא - גם באמצע תמלול. כל מפתח - מחשבון Groq אחר: מפתחות מאותו חשבון חולקים את אותה מכסה.	When the main key's quota runs out, the app moves on to the next key by itself - even in the middle of a transcription. Use a key from a different Groq account for each: keys from the same account share one quota.
 כשהמכסה של המפתח הראשי נגמרת, התוכנה עוברת לבד למפתח הבא - גם באמצע עבודה. כל מפתח - מחשבון גוגל אחר: מפתחות מאותו חשבון חולקים בדרך כלל את אותה מכסה.	When the main key's quota runs out, the app moves on to the next key by itself - even in the middle of a job. Use a key from a different Google account for each: keys from the same account usually share one quota.
 מפתח בכל שורה	One key per line
-מדביקים כאן מפתח, ובשורה הבאה עוד אחד	Paste a key here, and another on the next line
 בדיקת המפתחות	Check the keys
 המפתח תקין.	The key works.
 כל {0} המפתחות תקינים.	All {0} keys work.

@@ -43,6 +43,8 @@ namespace SubtitleStudio
         private static string LangTarget() { return (Settings.LangChoice ?? Lang.Code) == Lang.En ? Lang.He : Lang.En; }
         /// <summary>המשתמש בחר שפה אחרת וביקש להפעיל מחדש. ‏MainForm מפעיל מחדש אחרי שהחלון נסגר.</summary>
         public bool RestartWanted;
+        /// <summary>נלחץ ״סיור מודרך״ - החלון הראשי מתחיל אותו אחרי שהחלון הזה נסגר.</summary>
+        internal bool TourWanted;
         private Btn _local, _google, _perms, _groq, _getDict, _storageBtn, _dict;
         private Lbl _spellLine, _spellNeed, _storageLine;
         private const int CardH = 48;
@@ -215,6 +217,8 @@ namespace SubtitleStudio
 
             Buttons(Lang.T("סגירה"), Ico.Check, null);
             BottomButton(Lang.T("איפוס הגדרות"), Ico.Refresh, delegate { ResetAll(); });
+            // הסיור המודרך (0.9) - בנימין: ״ותמיד אופציונלי עם ההגדרות״
+            BottomButton(Lang.T("סיור מודרך"), Ico.Play, delegate { TourWanted = true; Close(); });
             Refresh2();
         }
 

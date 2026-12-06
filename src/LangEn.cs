@@ -536,6 +536,7 @@ namespace SubtitleStudio
             "ארבעה שלבים, וכל הקיצורים במקום אחד", "Four steps, and all the shortcuts in one place",
             "קיצורים ופעולות מהירות", "Shortcuts and quick actions",
             "סימון קטע: חיתוך, תמלול ועוד", "Mark a section to work on",
+            "סיור מודרך", "Guided tour",
             "הגדרות", "Settings",
             "נשמר מיד, ונזכר בפעם הבאה", "Saved at once, and remembered next time",
             "מראה", "Appearance",
@@ -608,9 +609,9 @@ namespace SubtitleStudio
             "לפעמים הכתוביות מדויקות בהתחלה ובורחות בהמשך.", "Sometimes the subtitles are right at the start and drift later on.",
             "שמרו נקודה כאן, עברו לכתובית בסוף הסרט, וחזרו לחלון הזה.", "Save a point here, go to a subtitle near the end of the video, and come back to this window.",
             "החלפת הנקודה הראשונה בנוכחית", "Replace the first point with this one",
-            "שמירת הנקודה הזאת כנקודה ראשונה", "Save this point as the first point",
         };
         private static readonly string[] P2 = new string[] {
+            "שמירת הנקודה הזאת כנקודה ראשונה", "Save this point as the first point",
             "הנקודה נשמרה", "The point was saved",
             "עכשיו נגנו עד כתובית אחרת בסוף הסרט, עצרו במקום הנכון, ופתחו שוב את החלון.", "Now play up to another subtitle near the end of the video, stop at the right place, and open this window again.",
             "מתיחה לפי שתי הנקודות", "Stretch by the two points",
@@ -910,9 +911,9 @@ namespace SubtitleStudio
             "סוגר את הקובץ והכתוביות וחוזר למסך הפתיחה (Ctrl+N)", "Closes the file and subtitles, back to the start (Ctrl+N)",
             "שמירת הפרויקט", "Save the project",
             "קובץ המקור, הכתוביות והעיצוב יחד - כדי להמשיך אחר כך", "The source file, the subtitles and the style together - to go on later",
-            "לקפוץ לכתובית שמכילה מילה (Ctrl+F)", "Jump to a subtitle containing a word (Ctrl+F)",
         };
         private static readonly string[] P3 = new string[] {
+            "לקפוץ לכתובית שמכילה מילה (Ctrl+F)", "Jump to a subtitle containing a word (Ctrl+F)",
             "מחיקת כל הכתוביות", "Delete all subtitles",
             "מרוקן את הרשימה; הקובץ נשאר פתוח", "Empties the list; the file stays open",
             "הבאת כתוביות", "Get subtitles",
@@ -1212,9 +1213,9 @@ namespace SubtitleStudio
             "פתחו קובץ או צרו כתוביות, ואז אפשר לשמור את הפרויקט.", "Open a file or make subtitles, and then you can save the project.",
             "פרויקט של Subtext|*{0}", "Subtext project|*{0}",
             "הפרויקט לא נשמר", "The project wasn't saved",
-            "הפרויקט נשמר:  {0}‏   ·   בפעם הבאה הוא יחכה במסך הפתיחה", "Project saved:  {0}   ·   next time it will be waiting on the start screen",
         };
         private static readonly string[] P4 = new string[] {
+            "הפרויקט נשמר:  {0}‏   ·   בפעם הבאה הוא יחכה במסך הפתיחה", "Project saved:  {0}   ·   next time it will be waiting on the start screen",
             "לא הצלחתי לפתוח את הפרויקט", "Couldn't open the project",
             "לפתוח את הפרויקט?", "Open the project?",
             "הכתוביות שלא נשמרו יאבדו.", "Unsaved subtitles will be lost.",
@@ -1276,6 +1277,37 @@ namespace SubtitleStudio
             "קובצי כתוביות", "Subtitle files",
             "כל הקבצים שאני מכיר", "All supported files",
             "פרויקטים", "Projects",
+            "סיור קצר בתוכנה", "A quick tour",
+            "מתחילים כאן", "Start here",
+            "גוררים לכאן וידאו או קובץ קול, או לוחצים ״עיון בקבצים״. בשביל הסיור נפתח קובץ לדוגמה.", "Drag a video or audio file here, or click “Browse”. For the tour, we'll open a sample file.",
+            "כך פותחים וידאו, קובץ קול או קובץ כתוביות. אפשר גם פשוט לגרור קובץ לחלון.", "This opens a video, an audio file or a subtitle file. You can also just drag a file onto the window.",
+            "מקש הרווח מנגן ועוצר - נסו. אפשר גם להאט את ההשמעה כדי לדייק.", "Space plays and pauses - try it. You can also slow playback down to be more precise.",
+            "עוצרים איפה שהדיבור מתחיל ולוחצים כאן. הכתובית נוצרת בדיוק במקום של הנגן.", "Pause where the speech starts and click here. The subtitle is created right where the player is.",
+            "כותבים ומדייקים", "Type and fine-tune",
+            "כאן כותבים את הטקסט. ״מהנגן״ קובע את ההתחלה או את הסוף לפי המקום של הנגן.", "Type the text here. “Now” sets the start or the end to where the player is.",
+            "כל הכתוביות", "All subtitles",
+            "לחיצה על שורה מעבירה אליה את הנגן. בקליק ימני - איות, חלוקה ואיחוד.", "Click a row to move the player there. Right-click for spelling, split and merge.",
+            "פס הקול", "The audio strip",
+            "רואים איפה מדברים. גוררים כתובית כדי להזיז אותה, ומושכים את הקצה כדי להאריך.", "See where people speak. Drag a subtitle to move it, and pull its edge to make it longer.",
+            "תפריט הכתוביות", "The Subtitles menu",
+            "תמלול אוטומטי, תרגום, יבוא טקסט, תזמון ועיצוב הכתוביות.", "Automatic transcription, translation, text import, timing and subtitle style.",
+            "תפריט הכלים", "The Tools menu",
+            "חיתוך, טשטוש וצנזורה, המרה, יצירת GIF והקטנת הקובץ - לווידאו וגם לקול.", "Cut, blur and censor, convert, make a GIF and shrink the file - for video and audio alike.",
+            "וידאו חדש עם הכתוביות", "A new video with the subtitles",
+            "בסוף לוחצים כאן. נוצר קובץ חדש, והמקור לא משתנה.", "When you're done, click here. A new file is created, and the original stays as it is.",
+            "תמיד כאן", "Always here",
+            "הסיור, הקיצורים והסבר קצר - בכפתור הזה. בהצלחה!", "The tour, the shortcuts and a short guide - all behind this button. Good luck!",
+            "בערך דקה: איך פותחים קובץ, מוסיפים כתוביות ויוצרים וידאו חדש. נעבוד על קובץ לדוגמה - שום דבר אצלכם לא ישתנה. אפשר לצאת בכל שלב.", "About a minute: how to open a file, add subtitles and make a new video. We'll use a sample file - nothing of yours will change. You can leave at any step.",
+            "בערך דקה: איך מוסיפים כתוביות ויוצרים וידאו חדש. נעבור על המסך שפתוח עכשיו, בלי לשנות בו כלום. אפשר לצאת בכל שלב.", "About a minute: how to add subtitles and make a new video. We'll go over the screen that's open now, without changing anything. You can leave at any step.",
+            "להמשיך מאיפה שעצרתי", "Continue where I left off",
+            "להתחיל מההתחלה", "Start over",
+            "לא עכשיו", "Not now",
+            "מתחילים", "Let's go",
+            "{0} מתוך {1}", "{0} of {1}",
+            "יציאה מהסיור", "Leave the tour",
+            "הסיור מחכה כאן", "The tour waits here",
+            "אפשר לחזור אליו בכל זמן - ולהמשיך מאותו מקום. גם מחלון ההגדרות.", "Come back any time - and pick up where you left off. It's in Settings too.",
+            "אפשר להתחיל אותו בכל זמן מהכפתור הזה, וגם מחלון ההגדרות.", "Start it any time from this button, or from Settings.",
             "  ·  משך כולל ", "  ·  total length ",
             "קרתה תקלה בלתי צפויה:\n\n{0}", "Something unexpected went wrong:\n\n{0}",
             "לא הצלחתי לקרוא את הקובץ: {0}", "Couldn't read the file: {0}",
@@ -1384,6 +1416,17 @@ namespace SubtitleStudio
             "אפשר גם לגרור כאן", "You can also drag it here",
             "כניסה", "In",
             "יציאה", "Out",
+            "שיעור לדוגמה", "Sample lesson",
+            "ברוכים הבאים לשיעור", "Welcome to the lesson",
+            "היום נלמד להוסיף כתוביות", "Today we'll learn to add subtitles",
+            "לוחצים על הכפתור הכחול", "Click the blue button",
+            "והכתובית מופיעה על התמונה", "and the subtitle appears on the picture",
+            "אפשר גם לתמלל ולתרגם", "You can also transcribe and translate",
+            "ובסוף - שומרים וידאו חדש", "Finally - save a new video",
+            "הקובץ המקורי לא משתנה", "The original file doesn't change",
+            "בהצלחה!", "Good luck!",
+            "נתראה בשיעור הבא", "See you next lesson",
+            "הקראה בקול", "Read aloud",
             "מנוע העיבוד לא זמין.", "The media engine isn't available.",
             "לא הצלחתי לקרוא את אורך הקובץ.", "Couldn't read the length of the file.",
             "מתמלל {0} מתוך {1}", "Transcribing {0} of {1}",
@@ -1472,6 +1515,8 @@ namespace SubtitleStudio
             "ניגון / עצירה", "Play / pause",
             "מקש הרווח", "The space bar",
             "עזרה", "Help",
+        };
+        private static readonly string[] P5 = new string[] {
             "ארבעה שלבים וכל הקיצורים (F1)", "Four steps and all the shortcuts (F1)",
             "מצב כהה / בהיר", "Dark / light mode",
             "החלפת הערכה", "Switch the theme",
@@ -1515,8 +1560,6 @@ namespace SubtitleStudio
             "לא נקלט כלום - נסו שוב, קרוב יותר למיקרופון", "Nothing was heard - try again, closer to the microphone",
             "מקשיב... לחיצה - שולח", "Listening... click to send",
             "הודעה קולית ({0} שניות)", "Voice message ({0} seconds)",
-        };
-        private static readonly string[] P5 = new string[] {
             "אני רוצה כתוביות", "I want subtitles",
             "מה אתה יודע לעשות?", "What can you do?",
             "נעצר", "Stopped",
@@ -1774,6 +1817,8 @@ namespace SubtitleStudio
             "לשנות למלבן", "Make it a rectangle",
             "לשנות לעיגול", "Make it an oval",
             "מחיקת האזור", "Delete the area",
+        };
+        private static readonly string[] P6 = new string[] {
             "לצאת בלי לשמור?", "Leave without saving?",
             "השינויים באזורים לא יישמרו.", "The changes to the areas will not be saved.",
             "להמשיך לערוך", "Keep editing",
@@ -1817,8 +1862,6 @@ namespace SubtitleStudio
             "מעקב", "Track",
             "האזור הולך אחרי מה שבתוכו (לוגו, שלט, אדם) - מהרגע של הנגן ועד סוף האזור", "The area follows what is inside it (a logo, a sign, a person) - from where the player is to the end of the area",
             "מעקב מכאן", "Track from here",
-        };
-        private static readonly string[] P6 = new string[] {
             "האזור לא מוסתר ברגע הזה - מזיזים את הנגן לזמן שלו, ואז ״מעקב״.", "The area is not hidden at this moment - move the player into its time, then \"Track\".",
             "אין לאן לעקוב - האזור נגמר כאן.", "Nothing to track - the area ends here.",
             "עוקב אחרי מה שבאזור...", "Tracking what is in the area...",
@@ -2076,6 +2119,8 @@ namespace SubtitleStudio
             "מכין את ה-GIF…", "Making the GIF…",
             "לא הצלחנו ליצור GIF מהקטע הזה.", "Couldn't make a GIF from this section.",
             "{0} תמונות בשנייה", "{0} frames a second",
+        };
+        private static readonly string[] P7 = new string[] {
             "חוזר בלולאה", "loops",
             "השמירה נכשלה", "Saving failed",
             "מה לשמור", "What to keep",
@@ -2119,8 +2164,6 @@ namespace SubtitleStudio
             "לגודל מדויק - ״לגודל מבוקש״ למעלה.", "For an exact size - \"To a size\" above.",
             "ייצא בערך {0} (עכשיו {1}). לגודל מדויק - ״לגודל מבוקש״ למעלה.", "Will come out about {0} (now {1}). For an exact size - \"To a size\" above.",
             "הקטנת הקובץ", "Make the file smaller",
-        };
-        private static readonly string[] P7 = new string[] {
             "לפי איכות", "By quality",
             "לגודל מבוקש", "To a size",
             "בוחרים כמה ישקול", "You pick how big",

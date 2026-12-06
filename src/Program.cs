@@ -110,6 +110,10 @@ namespace SubtitleStudio
         public static double Speed = 1.0;
         /// <summary>החלון נסגר מוגדל - ייפתח מוגדל (בדיקת חוויה, 2.12.2026, ממצא 1: נסגר מוגדל ועלה בחלון רגיל).</summary>
         public static bool Maximized;
+        /// <summary>**הסיור המודרך (0.9):** הוצע כבר (פעם אחת, בפתיחה הראשונה); התחנה שבה יצאו באמצע (0 = לא התחילו או סיימו);
+        /// הקראה בקול בזמן הסיור (כבויה כברירת מחדל - בנימין, 6.12).</summary>
+        public static bool TourOffered, TourVoice;
+        public static int TourStep;
         private static SubStyle _last = new SubStyle();
 
         /// <summary>שמירה בלי להעביר סגנון (משמש למתגים בהגדרות).</summary>
@@ -179,6 +183,9 @@ namespace SubtitleStudio
                 sb.AppendLine("volume=" + Volume.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("speed=" + Speed.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("maximized=" + (Maximized ? "1" : "0"));
+                sb.AppendLine("touroffered=" + (TourOffered ? "1" : "0"));
+                sb.AppendLine("tourstep=" + TourStep.ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("tourvoice=" + (TourVoice ? "1" : "0"));
                 // מפתח שהתהליך הזה לא הכיר ולא נגע בו - נשאר כמו שהוא בקובץ
                 sb.AppendLine("aikey=" + (string.IsNullOrEmpty(Ai.Key) && !AiKeyTouched ? OnDisk("aikey") : Ai.Protect(Ai.Key)));
                 sb.AppendLine("aimodel=" + Ai.Preferred);
@@ -279,6 +286,9 @@ namespace SubtitleStudio
                         case "volume": Volume = Math.Max(0, Math.Min(100, (int)D(v, 80))); break;
                         case "speed": Speed = Math.Max(0.25, Math.Min(4.0, D(v, 1.0))); break;
                         case "maximized": Maximized = v == "1"; break;
+                        case "touroffered": TourOffered = v == "1"; break;
+                        case "tourstep": TourStep = Math.Max(0, (int)D(v, 0)); break;
+                        case "tourvoice": TourVoice = v == "1"; break;
                         case "aikey": Ai.Key = Ai.Unprotect(v); break;
                         // עד 0.8.4 נשמר כאן גם דגם גיבוי שנבחר בגלל מכסה. דגם מהחצי השני של הרשימה
                         // (הגיבויים) חוזר לברירת המחדל - מכסה מתחדשת כל יום

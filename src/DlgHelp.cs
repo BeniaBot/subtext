@@ -62,7 +62,12 @@ namespace SubtitleStudio
             Row(keys, ((Keys.Length + 1) / 2) * KeyRowH + 6, 8);
 
             Buttons(Lang.T("סגירה"), Ico.Check, null);
+            // הסיור המודרך (0.9) - תמיד אפשר לחזור אליו מכאן
+            BottomButton(Lang.T("סיור מודרך"), Ico.Play, delegate { TourWanted = true; Close(); });
         }
+
+        /// <summary>נלחץ ״סיור מודרך״ - החלון הראשי מתחיל אותו אחרי שהחלון הזה נסגר.</summary>
+        internal bool TourWanted;
 
         // ---------- ארבעת השלבים ----------
         private class StepsPanel : Control

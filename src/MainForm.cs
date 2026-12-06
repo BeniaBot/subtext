@@ -136,10 +136,12 @@ namespace SubtitleStudio
                 Ff.CleanTemp();
                 Install.Refresh();              // אחרי עדכון קטן: מספר הגרסה ב״אפליקציות מותקנות״
                 Updates.CheckSilent(this);
+                ScheduleTourOffer();            // הסיור המודרך - פעם אחת, כשהחלון פנוי (MainTour.cs)
             };
             ClientSizeChanged += delegate { DoLayout(); };
             FormClosing += delegate (object s, FormClosingEventArgs e)
             {
+                TourBeforeClose();      // קובץ הדוגמה של הסיור נסגר בלי ״לשמור?״
                 if (WindowState != FormWindowState.Minimized) Settings.Maximized = WindowState == FormWindowState.Maximized;
                 Settings.SaveAll();   // עוצמה, מהירות ומצב החלון, גם אם לא נגעו בעיצוב
                 // שורה אחת ביומן: אם ההגדרות שוב ״לא נשמרו״, נדע אם הסגירה בכלל הגיעה לכאן
@@ -4147,8 +4149,9 @@ namespace SubtitleStudio
         {
             SettingsDlg d = new SettingsDlg(this);
             d.ShowDialog(this);
-            bool restart = d.RestartWanted;
+            bool restart = d.RestartWanted, tour = d.TourWanted;
             d.Dispose();
+            if (tour && !restart) StartTour(false);
             // שפה חדשה: סגירה רגילה (עם ״לשמור?״), ואחריה תהליך חדש. **לא Application.Restart:**
             // הוא עובר על רשימת החלונות בזמן שהם נסגרים, ונפל ב״האוסף השתנה״ (נמצא בהרצה
             // אמיתית של 0.8.1)
@@ -4164,7 +4167,9 @@ namespace SubtitleStudio
         {
             HelpDlg d = new HelpDlg();
             d.ShowDialog(this);
+            bool tour = d.TourWanted;
             d.Dispose();
+            if (tour) StartTour(false);
         }
 
         // ---------- שמירה אוטומטית ----------
@@ -4250,6 +4255,7 @@ namespace SubtitleStudio
             try
             {
                 if (!_doc.Dirty) return;
+                if (_tourDemo) return;          // קובץ הדוגמה של הסיור - אין מה לשחזר
                 if (_doc.Cues.Count == 0 && !HasZones && _projectPath == null) return;
                 ProjectData d = CaptureProject(null);
                 d.Origin = _projectPath;
@@ -4633,6 +4639,7 @@ namespace SubtitleStudio
         // ProcessCmdKey תופס את כל צירופי המקשים בכל מצב מיקוד - KeyDown לבדו לא מספיק.
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (TourKey(keyData)) return true;      // בזמן הסיור: Enter, החצים ו-Esc שלו, ושאר הקיצורים לא (MainTour.cs)
             if (HandleShortcut(keyData)) return true;
             return base.ProcessCmdKey(ref msg, keyData);
         }

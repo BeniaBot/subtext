@@ -118,6 +118,10 @@ namespace SubtitleStudio
             return new RectangleF((Width - w) / 2f, BlockTop + TitleH, w, ZoneH);
         }
 
+        /// <summary>לסיור המודרך: אזור הגרירה, וכפתור בפינה (0 = עזרה) - בקואורדינטות של הפאנל.</summary>
+        internal RectangleF ZoneRect { get { return Zone(); } }
+        internal RectangleF LinkRect(int i) { return i >= 0 && i < _links.Length ? _links[i] : RectangleF.Empty; }
+
         private float StepsTop { get { return Zone().Bottom + Theme.S(24); } }
         private float RecentTop { get { return StepsTop + StepsH + Theme.S(26); } }
 

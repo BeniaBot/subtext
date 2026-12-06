@@ -1,6 +1,6 @@
 ﻿# test-import.ps1 - טקסט לכתוביות (0.8.9), ומהירות הניגון. כל מקרה נולד ממדידה ב-text-sweep.ps1 על טקסטים
 # אמיתיים ומקרי קצה: פסקה ענקית, שורה ריקה אחת, פסוקים ושעות ביום, SRT שהודבק, טקסט מ-PDF, Markdown.
-# צפוי: 33 בדיקות.
+# צפוי: 38 בדיקות.
 $ErrorActionPreference = 'Stop'
 $env:SUBSTUDIO_TEST = '1'
 $root = Split-Path $PSScriptRoot -Parent
@@ -148,6 +148,67 @@ $a = Typed '99999' $true; $b = Typed '0' $true
 Check 'מעבר לגבולות ההקלדה - לגבול (50,000 / 1)' ($a.V -eq 50000 -and $b.V -eq 1) ("high=" + $a.V + " low=" + $b.V)
 $a = Typed 'שלום' $true; $b = Typed '30' $false
 Check 'טקסט לא תקין, או Esc - הערך לא משתנה' ($a.V -eq 200 -and $b.V -eq 200) ("bad=" + $a.V + " esc=" + $b.V)
+
+# **הטקסט המנחה בתיבה של כמה שורות** (7.12.2026): ווינדוס לא מציגה EM_SETCUEBANNER בתיבה כזאת, ו״הדביקו כאן את הטקסט...״ בחלון הזה לא נראה
+# אף פעם - ניסיון ישן צויר מתחת לתיבה. כאן: חלון אמיתי מחוץ למסך (בלי לקחת מיקוד), PrintWindow, וסופרים ״דיו״ בתוך התיבה
+Write-Host 'הטקסט המנחה'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class CueShotW {
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+}
+'@
+$IF = [Reflection.BindingFlags]'NonPublic,Public,Instance'
+function PumpCue($ms) { $e = [DateTime]::Now.AddMilliseconds($ms); while ([DateTime]::Now -lt $e) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 } }
+# כמה פיקסלים בתיבה שונים מהרקע שלה, ואיפה מרכז הכובד שלהם (0 = שמאל, 1 = ימין)
+function CueInk($form, $fld) {
+    $form.Refresh(); PumpCue 250
+    $bmp = New-Object Drawing.Bitmap $form.Width, $form.Height
+    $g = [Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc(); [void][CueShotW]::PrintWindow($form.Handle, $dc, 0); $g.ReleaseHdc($dc); $g.Dispose()
+    $box = $fld.Box; $pt = $form.PointToClient($box.PointToScreen([Drawing.Point]::Empty))
+    $bg = $box.BackColor; $n = 0; $sx = 0.0
+    for ($y = $pt.Y; $y -lt $pt.Y + $box.Height; $y += 1) { for ($x = $pt.X; $x -lt $pt.X + $box.Width; $x += 1) {
+        $c = $bmp.GetPixel($x, $y)
+        if ([Math]::Abs($c.R - $bg.R) + [Math]::Abs($c.G - $bg.G) + [Math]::Abs($c.B - $bg.B) -gt 90) { $n++; $sx += ($x - $pt.X) / [double]$box.Width }
+    } }
+    $bmp.Dispose()
+    return @{ N = $n; X = $(if ($n -gt 0) { $sx / $n } else { -1 }) }
+}
+function CueForm([bool]$ltr, [string]$cue) {
+    $f = New-Object Windows.Forms.Form
+    $f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; $f.Location = New-Object Drawing.Point -4000, 0; $f.ShowInTaskbar = $false
+    $f.ClientSize = New-Object Drawing.Size 420, 160; $f.RightToLeft = 'Yes'
+    $fld = [Activator]::CreateInstance((T 'Field'), $IF -bor [Reflection.BindingFlags]::CreateInstance, $null, @($true), $null)
+    $fld.SetBounds(10, 10, 400, 140); $f.Controls.Add($fld)
+    if ($ltr) { $fld.Ltr = $true }
+    $fld.Placeholder = $cue
+    [void]$f.Handle
+    [void][Windows.Forms.Control].GetMethod('CreateControl', $IF, $null, [Type[]]@([bool]), $null).Invoke($f, @($true))
+    [void][CueShotW]::ShowWindow($f.Handle, 4); PumpCue 400
+    return @{ F = $f; Fld = $fld }
+}
+$cf = CueForm $false 'הדביקו כאן את הטקסט. שורה ריקה בין קטעים = כתובית נפרדת.'
+$withCue = CueInk $cf.F $cf.Fld
+$cf.Fld.Placeholder = ''
+$noCue = CueInk $cf.F $cf.Fld
+Check 'תיבה של כמה שורות: הטקסט המנחה נראה באמת (ובלעדיו - התיבה ריקה)' ($withCue.N -gt 150 -and $noCue.N -lt 10) ("ink=" + $withCue.N + " without=" + $noCue.N)
+# הצד - ברמז קצר (ארוך ממלא את כל הרוחב, ומרכז הכובד באמצע)
+$cf.Fld.Placeholder = 'הדביקו כאן'
+$short = CueInk $cf.F $cf.Fld
+Check 'תיבה מימין לשמאל: הטקסט המנחה מימין' ($short.N -gt 30 -and $short.X -gt 0.7) ("x=" + [Math]::Round($short.X, 2))
+$cf.Fld.Placeholder = 'הדביקו כאן את הטקסט. שורה ריקה בין קטעים = כתובית נפרדת.'
+$cf.Fld.Box.Text = ' '
+$typed = CueInk $cf.F $cf.Fld
+$cf.Fld.Box.Text = ''
+$back = CueInk $cf.F $cf.Fld
+Check 'כותבים - הטקסט המנחה נעלם; מוחקים הכול - הוא חוזר' ($typed.N -lt 10 -and $back.N -gt 150) ("typed=" + $typed.N + " cleared=" + $back.N)
+$cf.F.Close(); $cf.F.Dispose()
+$cf = CueForm $true 'מדביקים כאן מפתח'
+$ltrInk = CueInk $cf.F $cf.Fld
+Check 'תיבה של מפתחות (משמאל לימין): הטקסט המנחה משמאל, איפה שהסמן יעמוד' ($ltrInk.N -gt 30 -and $ltrInk.X -lt 0.3) ("ink=" + $ltrInk.N + " x=" + [Math]::Round($ltrInk.X, 2))
+$cf.F.Close(); $cf.F.Dispose()
 
 Write-Host ""
 Write-Host ("{0} passed, {1} failed" -f $pass, $fail)

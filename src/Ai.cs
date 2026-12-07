@@ -2004,12 +2004,40 @@ namespace SubtitleStudio
         }
 
         /// <summary>״ / ״ שהדגם כתב במקום מעבר שורה (במקור אין ״/״) - מעבר שורה כשבמקור יש, ורווח כשאין.</summary>
-        internal static string NoSlashBreaks(string src, string tr)
+        internal static string NoSlashBreaks(string src, string tr) { return NoSlashBreaks(src, tr, 1.0); }
+
+        /// <summary>כמו למעלה, ועוד: **שתי חלופות** (7.12.2026, מהפורום: ״כשיש שתי משמעויות... שיכתוב את מה שיותר מסתבר לו ולא את שניהם״) -
+        /// ״הוא היה מבוגר ממנה / הוא היה גדול ממנה״: הדגם התלבט וכתב שתיהן, ומחיקת ה-״/״ השאירה שני תרגומים ברצף. ״/״ במקום מעבר שורה
+        /// מחלק תרגום אחד לחצאים; חלופה היא תרגום שלם - **כל חלק ארוך כמעט כמו המקור כולו** (כפול <paramref name="ratio"/>, היחס בין
+        /// אורך התרגום לאורך המקור במנה - עברית מול אנגלית קרוב ל-1, אנגלית מול עברית יותר). אז נשארת הראשונה. ועוד ״(או: ...)״ בסוף.</summary>
+        internal static string NoSlashBreaks(string src, string tr, double ratio)
         {
-            if (string.IsNullOrEmpty(tr) || tr.IndexOf('/') < 0 || (src ?? "").IndexOf('/') >= 0) return tr;
-            bool broken = (src ?? "").IndexOf('\n') >= 0 && tr.IndexOf('\n') < 0;
-            string r = Regex.Replace(tr, @"[ \t]*\n?[ \t]*/[ \t]*\n?[ \t]*", broken ? "\n" : " ");
+            if (string.IsNullOrEmpty(tr)) return tr;
+            src = src ?? "";
+            if (src.IndexOf('(') < 0) tr = OrNote.Replace(tr, "").Trim();
+            if (tr.IndexOf('/') < 0 || src.IndexOf('/') >= 0) return tr;
+            string[] parts = SlashSplit.Split(tr);
+            double need = 0.7 * Math.Max(0.5, Math.Min(2.0, ratio)) * Letters(src);
+            if (parts.Length >= 2 && need >= 4)
+            {
+                bool alts = true;
+                foreach (string p in parts) if (Letters(p) < need) { alts = false; break; }
+                if (alts) { Log("תרגום: שתי חלופות - נשארה הראשונה: " + Safe(tr)); return parts[0].Trim(); }
+            }
+            bool broken = src.IndexOf('\n') >= 0 && tr.IndexOf('\n') < 0;
+            string r = SlashSplit.Replace(tr, broken ? "\n" : " ");
             return r.Trim();
+        }
+
+        private static readonly Regex SlashSplit = new Regex(@"[ \t]*\n?[ \t]*/[ \t]*\n?[ \t]*");
+        /// <summary>״(או: ...)״ / ״(or ...)״ בסוף התרגום - חלופה שהדגם הוסיף.</summary>
+        private static readonly Regex OrNote = new Regex(@"\s*[\(\[]\s*(?:או|or)\b[:\s][^\)\]]*[\)\]]\s*$", RegexOptions.IgnoreCase);
+
+        private static int Letters(string s)
+        {
+            int n = 0;
+            if (s != null) foreach (char c in s) if (char.IsLetter(c)) n++;
+            return n;
         }
 
         /// <summary>**הערה של המתרגם בתוך התרגום** (0.8.22): ״זה היה תפקיד חייו של השחקן, מכיוון שהיא התכוונה... [תקלה במקור]״ - נמדד
@@ -2419,13 +2447,18 @@ namespace SubtitleStudio
                     }
             }
 
+            // היחס בין אורך התרגום לאורך המקור במנה (בלי פריטים עם ״/״) - כדי לזהות שתי חלופות (`NoSlashBreaks`)
+            long srcL = 0, trL = 0;
+            for (int i = 0; i < byIndex.Length; i++)
+                if (byIndex[i] != null && byIndex[i].IndexOf('/') < 0) { srcL += Letters(lines[i]); trL += Letters(byIndex[i]); }
+            double ratio = srcL >= 40 ? (double)trL / srcL : 1.0;
             for (int i = 0; i < byIndex.Length; i++)
             {
                 if (byIndex[i] == null) LastMissing++;
                 string tr = byIndex[i] != null ? byIndex[i] : lines[i];
                 // ההוראה ״בלי ניקוד״ לא הספיקה: ״גרוקבּוט״ חזר עם דגש (נבדק פעמיים)
                 if (!HasNiqqud(lines[i])) tr = StripNiqqud(tr);
-                tr = NoSlashBreaks(lines[i], tr);
+                tr = NoSlashBreaks(lines[i], tr, ratio);
                 outp.Add(tr);
             }
             if (LastMissing > 0) Log("תרגום: " + LastMissing + " פריטים נשארו בשפת המקור");
@@ -2478,6 +2511,9 @@ namespace SubtitleStudio
                 "ו-״Your Majesty״ = ״הוד מעלתך״, ״my lord״ = ״אדוני״); אותו תואר - באותה צורה בכל הפריטים. " +
                 "פריט שיש בו כמה משפטים - שמור על אותה חלוקה ועל הפיסוק שביניהם. בלי ניקוד ובלי סימני הגייה, " +
                 "אלא אם הם במקור.\n" +
+                // 7.12.2026 (מהפורום): ״כשיש שתי משמעויות... הוא דוחף שני משפטים״ - שתי חלופות ברצף
+                "לכל פריט - תרגום אחד בלבד. משפט שאפשר להבין בשתי דרכים - בחר את הפירוש הסביר לפי ההקשר, ואל תכתוב " +
+                "שתי חלופות (לא ״א / ב״ ולא ״(או: ...)״).\n" +
                 "אל תשמיט אף שם פרטי, גם אם הוא נראה שגוי - ואל תחליף אותו בשם אחר, גם לא בשם שמופיע " +
                 "בפריטים אחרים: שם שאתה לא מכיר נשאר כפי שהוא (או בתעתיק שלו). שורה שמתחילה במקף (שני " +
                 "דוברים) - שמור על המקף בתחילת אותה שורה. שמות של אנשים - בתעתיק המקובל בשפת היעד; " +

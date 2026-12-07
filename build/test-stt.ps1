@@ -462,11 +462,18 @@ $to = $ptr.Invoke($null, (Pack '{"0":"אחת","1":"שתיים"}' ([int]2)))
 Check 'תרגום: שורות כמערך, ואובייקט של מספר ← תרגום' (($tl[0] -eq "שורה`nשנייה") -and ($to[0] -eq 'אחת') -and ($to[1] -eq 'שתיים')) (($tl -join ',') + ' / ' + ($to -join ','))
 
 # ״ / ״ במקום מעבר שורה (0.8.21; נמדד: 33 מ-1,431 כתוביות בסרטון של שעה ורבע) - מעבר שורה כשבמקור יש, רווח כשאין; ״/״ אמיתי במקור - נשאר
-$nsb = (T 'Ai').GetMethod('NoSlashBreaks', $SF)
+$nsb = (T 'Ai').GetMethod('NoSlashBreaks', $SF, $null, [Type[]]@([string], [string]), $null)
 $s1 = $nsb.Invoke($null, @([string]"She had a bit`nof a thing for Tom", [string]'היה לה קטע / מסוים עם טום'))
 $s2 = $nsb.Invoke($null, @([string]'He was older and he had a skateboard', [string]'הוא היה גדול ממנה / והיה לו סקייטבורד'))
 $s3 = $nsb.Invoke($null, @([string]'It is a 50/50 chance', [string]'זה סיכוי של 50/50'))
 Check 'תרגום: ״ / ״ שהדגם כתב - מעבר שורה (כשבמקור יש) או רווח; ״50/50״ נשאר' ($s1 -eq "היה לה קטע`nמסוים עם טום" -and $s2 -eq 'הוא היה גדול ממנה והיה לו סקייטבורד' -and $s3 -eq 'זה סיכוי של 50/50') ($s1.Replace("`n", '|') + ' / ' + $s2 + ' / ' + $s3)
+# שתי חלופות (7.12.2026, מהפורום: ״שני תרגומים לאותו משפט״) - כל חלק ארוך כמעט כמו המקור: נשארת הראשונה; ״(או: ...)״ יורד; וחצאים של שורה - כמו קודם
+$nsb3 = (T 'Ai').GetMethod('NoSlashBreaks', $SF, $null, [Type[]]@([string], [string], [double]), $null)
+$a1 = $nsb3.Invoke($null, @([string]'He was older than her', [string]'הוא היה מבוגר ממנה / הוא היה גדול ממנה', [double]1.0))
+$a2 = $nsb3.Invoke($null, @([string]'You left me no choice', [string]'לא השארת לי ברירה (או: לא נתת לי ברירה)', [double]1.0))
+$a3 = $nsb3.Invoke($null, @([string]'He was older and he had a skateboard', [string]'הוא היה גדול ממנה / והיה לו סקייטבורד', [double]1.0))
+$a4 = $nsb3.Invoke($null, @([string]'אני לא יודע מה לעשות עכשיו', [string]"I don't know what to do / now", [double]1.4))
+Check 'תרגום: שתי חלופות ״א / ב״ - נשארת הראשונה; ״(או: ...)״ יורד; חצאים של משפט - מתחברים' ($a1 -eq 'הוא היה מבוגר ממנה' -and $a2 -eq 'לא השארת לי ברירה' -and $a3 -eq 'הוא היה גדול ממנה והיה לו סקייטבורד' -and $a4 -eq "I don't know what to do now") ($a1 + ' | ' + $a2 + ' | ' + $a3 + ' | ' + $a4)
 # ניסיון חוזר מול שרת מדומה: תשובה שלא נקראת - עוד ניסיון בדגם הבא; גם הוא לא - כל חצי לבד
 function GemText($s) { return '{"candidates":[{"content":{"parts":[{"text":' + (New-Object Web.Script.Serialization.JavaScriptSerializer).Serialize($s) + '}]},"finishReason":"STOP"}]}' }
 Add-Type -AssemblyName System.Web.Extensions

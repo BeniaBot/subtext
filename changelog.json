@@ -2,6 +2,27 @@
   "_comment": "יומן שינויים קריא-למכונה. כל פריט מתויג major/feature/fix, וכך אפשר לנסח תקציר שמתקצר ככל שהקפיצה גדולה יותר. נקרא ע\"י Updater.Changelog דרך raw.githubusercontent.com. סדר יורד.",
   "versions": [
     {
+      "v": "0.8.54",
+      "date": "2026-12-07",
+      "items": [
+        {
+          "t": "feature",
+          "s": "זכר ונקבה בתרגום: בתמלול של גוגל התוכנה שומעת אם מדבר גבר או אישה, והתרגום כותב בהתאם - ״אני מוכן״ או ״אני מוכנה״",
+          "en": "Male and female in translation: with Google transcription Subtext hears whether a man or a woman is speaking, and the translation uses the right gender"
+        },
+        {
+          "t": "fix",
+          "s": "תרגום: משפט תורגם לפעמים פעמיים ברצף, בשתי חלופות - עכשיו תרגום אחד",
+          "en": "Translation: a sentence was sometimes translated twice in a row, as two alternatives - now there is one translation"
+        },
+        {
+          "t": "fix",
+          "s": "סידור הכתוביות: כתובית ארוכה מתחלקת בסוף משפט, וחלק ממנה כבר לא נדבק למשפט של הדובר הבא",
+          "en": "Tidy subtitles: a long subtitle is split at the end of a sentence, so part of it no longer sticks to the next speaker's line"
+        }
+      ]
+    },
+    {
       "v": "0.8.53",
       "date": "2026-12-07",
       "items": [

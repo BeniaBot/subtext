@@ -247,6 +247,9 @@ Application.Exit();
   ב-`build\installer\setup.manifest`. עדכון של עותק שהותקן ידנית
   ל-`C:\Program Files` פשוט ייכשל בכתיבה, ו-`Job.Place` יחזיר שגיאה
   מסודרת. זה מקרה קצה שהמתקין הזה לא מתיימר לתמוך בו.
+  **מ-0.9 יש ``/allusers``** (‏`src\Installer\AllUsers.cs`): פעם אחת בהרשאות מנהל - עותק של המתקין
+  ב-``Program Files\Subtext\Setup`` ורישום ב-Active Setup של HKLM. ההתקנה של כל משתמש, וכל העדכונים,
+  עדיין תחת ``%LOCALAPPDATA%`` ו-HKCU ובלי הרשאות. הפירוט - ``CLAUDE.md``, סעיף 8.
 
 ---
 

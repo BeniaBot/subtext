@@ -1,6 +1,6 @@
 ﻿# test-import.ps1 - טקסט לכתוביות (0.8.9), ומהירות הניגון. כל מקרה נולד ממדידה ב-text-sweep.ps1 על טקסטים
 # אמיתיים ומקרי קצה: פסקה ענקית, שורה ריקה אחת, פסוקים ושעות ביום, SRT שהודבק, טקסט מ-PDF, Markdown.
-# צפוי: 38 בדיקות.
+# צפוי: 40 בדיקות.
 $ErrorActionPreference = 'Stop'
 $env:SUBSTUDIO_TEST = '1'
 $root = Split-Path $PSScriptRoot -Parent
@@ -211,5 +211,25 @@ Check 'תיבה של מפתחות (משמאל לימין): הטקסט המנחה
 $cf.F.Close(); $cf.F.Dispose()
 
 Write-Host ""
+# ציטוט בכיוון של עצמו (0.9, סבב הצילומים של 7.12.2026): בממשק האנגלי ״The first: “למה צריך כתוביות?”״ - סימן השאלה נראה בתחילת
+# המשפט העברי. ‏Theme.OwnDir עוטף לפי האות הראשונה, והתצוגה המקדימה של החלון משתמשת בו - בשני הכיוונים
+$own = (T 'Theme').GetMethod('OwnDir', $SF)
+$rle = [string][char]0x202B; $lre = [string][char]0x202A; $pdf = [string][char]0x202C
+$o1 = [string]$own.Invoke($null, @('למה צריך כתוביות?')); $o2 = [string]$own.Invoke($null, @('Why subtitles?')); $o3 = [string]$own.Invoke($null, @('12:30'))
+Check 'ציטוט בכיוון של עצמו: עברית ב-RLE, לועזית ב-LRE, בלי אותיות - כמו שהוא' ($o1 -eq ($rle + 'למה צריך כתוביות?' + $pdf) -and $o2 -eq ($lre + 'Why subtitles?' + $pdf) -and $o3 -eq '12:30') ''
+$INS = [Reflection.BindingFlags]'NonPublic,Public,Instance'
+function PreviewIn([string]$lang, [string]$text) {
+    [void](T 'Lang').GetMethod('Set', $SF).Invoke($null, @($lang))
+    $d = [Activator]::CreateInstance((T 'ImportTextDlg'), $INS -bor [Reflection.BindingFlags]::CreateInstance, $null, @([int64]0, $true, [int64]600000), $null)
+    $d.SetText($text)
+    $p = [string]$d.GetType().GetField('_preview', $INS).GetValue($d).Text
+    $d.Dispose()
+    [void](T 'Lang').GetMethod('Set', $SF).Invoke($null, @('he'))
+    return $p
+}
+$pEn = PreviewIn 'en' ("למה צריך כתוביות?`r`n" + 'יש אנשים שלא שומעים טוב, ויש מי שצופה בסרטון בלי קול.')
+$pHe = PreviewIn 'he' ("Why do we need subtitles?`r`n" + 'Some people do not hear well, and some watch a video without sound.')
+Check 'התצוגה המקדימה: ציטוט עברי בממשק האנגלי, ולועזי בממשק העברי - כל אחד בכיוון שלו' ($pEn.Contains($rle + 'למה צריך כתוביות?' + $pdf) -and $pHe.Contains($lre + 'Why do we need subtitles?' + $pdf)) (($pEn -replace "`r?`n", ' / ') + ' || ' + ($pHe -replace "`r?`n", ' / '))
+
 Write-Host ("{0} passed, {1} failed" -f $pass, $fail)
 if ($fail -gt 0) { exit 1 }

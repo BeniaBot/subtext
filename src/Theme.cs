@@ -697,6 +697,18 @@ namespace SubtitleStudio
             return Ltr(s);
         }
 
+        /// <summary>**ציטוט בכיוון של עצמו** (7.12.2026, סבב הצילומים של 0.9): בממשק האנגלי ״The first: “למה צריך כתוביות?”״ -
+        /// סימן השאלה נראה בתחילת המשפט העברי, כי סימן בסוף הציטוט מקבל את כיוון השורה. עוטף ב-RLE…PDF כשהאות החזקה הראשונה
+        /// עברית, וב-LRE…PDF כשהיא לועזית (״Hello?״ בממשק העברי - אותה בעיה, הפוכה). בלי אותיות - כמו שהוא.</summary>
+        public static string OwnDir(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return s;
+            bool letters = false;
+            foreach (char c in s) if (char.IsLetter(c)) { letters = true; break; }
+            if (!letters) return s;
+            return (RtlText(s) ? "‫" : "‪") + s + "‬";
+        }
+
         public static Color Mix(Color a, Color b, float t)
         {
             return Color.FromArgb(

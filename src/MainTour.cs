@@ -9,8 +9,10 @@ namespace SubtitleStudio
     /// אוטומטי בפתיחה הראשונה ותמיד אופציונלי עם ההגדרות״; ״בכניסה... בברירת מחדל בלי קול, אבל תופיע שם אפשרות להדליק״; ״שיקול דעת
     /// ממש חשוב, מה דברים ייכנסו להדרכה ואיזה לא״; ״בכל שלב... דילוג, יציאה מההדרכה, ולחזור אליה מתישהו״.
     ///
-    /// **מה נכנס:** רק הדרך הבסיסית - לפתוח, לנגן, כתובית חדשה, לכתוב ולדייק, הרשימה, פס הקול, ואיפה כל השאר (שני התפריטים), וידאו
-    /// חדש, ואיפה הסיור מחכה. **מה לא:** הגדרות, ערכת צבע, ביטול/חזרה, זום ומהירות, והעוזר (צריך מפתח ואינטרנט - לא לדקה הראשונה).
+    /// **מה נכנס** (בנימין, 7.12: ״הסיור המודרך קצר מדי וחסר חלקים חשובים״): הדרך הבסיסית - לפתוח, לנגן, כתובית חדשה, לכתוב ולדייק,
+    /// הרשימה, פס הקול; **מה שבתוך שני התפריטים** - תמלול ויבוא טקסט, תזמון, איות ותרגום, עיצוב, חיתוך וטשטוש, הקטנה/המרה/GIF - כל אחד
+    /// עם התפריט עצמו פתוח (רק הקבוצה שלו, לתצוגה בלבד - `TourMenuShow`) והפריט העיקרי מודגש; שמירה, וידאו חדש, העוזר, ואיפה הסיור
+    /// מחכה. **מה לא:** הגדרות, ערכת צבע, ביטול/חזרה, זום ומהירות.
     ///
     /// **ממסך הפתיחה** הסיור פותח קובץ לדוגמה שכולו בקוד (`TourDemo`), ובתחנות של הנגן ו״כתובית חדשה כאן״ אפשר לנסות עליו באמת;
     /// בסוף (או ביציאה) הוא נסגר בלי שאלה ובלי גיבוי. **כשקובץ של המשתמש פתוח** - אותן תחנות על מה שפתוח, ושום דבר לא ״חי״.</summary>
@@ -49,12 +51,24 @@ namespace SubtitleStudio
                 Lang.T("לחיצה על שורה מעבירה אליה את הנגן. בקליק ימני - איות, חלוקה ואיחוד."), false));
             r.Add(new TourStop("timeline", Lang.T("פס הקול"),
                 Lang.T("רואים איפה מדברים. גוררים כתובית כדי להזיז אותה, ומושכים את הקצה כדי להאריך."), false));
-            r.Add(new TourStop("subs", Lang.T("תפריט הכתוביות"),
-                Lang.T("תמלול אוטומטי, תרגום, יבוא טקסט, תזמון ועיצוב הכתוביות."), false));
-            r.Add(new TourStop("tools", Lang.T("תפריט הכלים"),
-                Lang.T("חיתוך, טשטוש וצנזורה, המרה, יצירת GIF והקטנת הקובץ - לווידאו וגם לקול."), false));
+            r.Add(new TourStop("auto", Lang.T("כתוביות בלי להקליד"),
+                Lang.T("בתפריט ״כתוביות״: התמלול האוטומטי מקשיב וכותב לבד. יש לכם כבר את הטקסט? ״יצירת כתוביות מטקסט״ מחלקת ומתזמנת אותו."), false));
+            r.Add(new TourStop("timing", Lang.T("תזמון"),
+                Lang.T("הכתוביות מקדימות או מאחרות? ״הזזת תזמון״ מזיזה את כולן. ״תזמון אוטומטי לפי הדיבור״ מתאים אותן לקול - בלי אינטרנט."), false));
+            r.Add(new TourStop("translate", Lang.T("איות ותרגום"),
+                Lang.T("בדיקת איות, תרגום לשפה אחרת בלי לגעת בתזמונים, וחיפוש והחלפה בכל הכתוביות בבת אחת."), false));
+            r.Add(new TourStop("style", Lang.T("איך הכתוביות נראות"),
+                Lang.T("גופן, גודל, צבע, רקע ומיקום על המסך - ורואים מיד על התמונה איך זה ייראה בווידאו."), false));
+            r.Add(new TourStop("save", Lang.T("שמירה"),
+                Lang.T("שומר את הכתוביות לקובץ שכל נגן ואתר מכירים. כדי להמשיך אחר כך מאותה נקודה - ״שמירת הפרויקט״ בתפריט הכתוביות."), false));
+            r.Add(new TourStop("cut", Lang.T("חיתוך וטשטוש"),
+                Lang.T("בתפריט ״כלים״: חותכים קטעים מהקובץ, ומסתירים פנים, שלט או כיתוב - באזור ובזמן שבוחרים."), false));
+            r.Add(new TourStop("share", Lang.T("לשתף ולהמיר"),
+                Lang.T("קובץ קטן לוואטסאפ, סוג קובץ אחר - גם רק הקול מתוך וידאו - או GIF מהקטע המסומן. ועוד כלים ב״כלים נוספים״."), false));
             r.Add(new TourStop("export", Lang.T("וידאו חדש עם הכתוביות"),
                 Lang.T("בסוף לוחצים כאן. נוצר קובץ חדש, והמקור לא משתנה."), false));
+            r.Add(new TourStop("assistant", Lang.T("העוזר החכם"),
+                Lang.T("כותבים או אומרים מה רוצים - ״תתרגם לאנגלית״, ״תמצא איפה מדברים על המחיר״ - והוא עושה. בפעם הראשונה הוא מסביר איך משיגים מפתח חינמי של גוגל."), false));
             r.Add(new TourStop("help", Lang.T("תמיד כאן"),
                 Lang.T("הסיור, הקיצורים והסבר קצר - בכפתור הזה. בהצלחה!"), false));
             return r;
@@ -86,7 +100,13 @@ namespace SubtitleStudio
 
         private void TourFollow(object sender, EventArgs e)
         {
-            if (_tour == null || WindowState == FormWindowState.Minimized) return;
+            if (_tour == null) return;
+            // התפריט הפתוח הולך עם הכפתור שלו; במזעור - נסגר, ובשחזור נפתח שוב
+            if (WindowState == FormWindowState.Minimized) { TourMenuClose(); return; }
+            PopupMenu pm = TourMenuNow;
+            int bi; string[] groups; string mark;
+            if (pm != null && TourMenuSpec(_tourStops[_tourAt].Id, out bi, out groups, out mark)) pm.PlaceForTour(_toolbarBtns[bi], RectangleToScreen(ClientRectangle));
+            else if (!_tourExiting) TourMenuShow(_tourStops[_tourAt].Id);
             _tour.Follow();
             TourWatch();
         }
@@ -94,7 +114,16 @@ namespace SubtitleStudio
         /// <summary>כל שליש שנייה: אם מה שמסומן זז (פריסה מחדש, כתובית נוספה) - החור הולך איתו, בלי גלישה.</summary>
         private void TourWatch()
         {
-            if (_tour == null || _tour.Busy || WindowState == FormWindowState.Minimized) return;
+            if (_tour == null || WindowState == FormWindowState.Minimized) return;
+            // התפריט של התחנה נסגר במזעור - כאן הוא חוזר; ובכל פעימה הוא ממש מתחת לשכבה (`KeepBelow`): **אחרי שחזור ווינדוס השאיר
+            // אותו מתחת לחלון הראשי** - ״גלוי״, במקום, ולא נראה (נמצא בהרצה אמיתית, 7.12)
+            int bi; string[] groups; string mark;
+            if (!_tourExiting && TourMenuSpec(_tourStops[_tourAt].Id, out bi, out groups, out mark))
+            {
+                PopupMenu pm = TourMenuNow;
+                if (pm == null) TourMenuShow(_tourStops[_tourAt].Id); else _tour.KeepBelow(pm);
+            }
+            if (_tour.Busy) return;
             _tour.Snap(TourTarget(_tourExiting ? "help" : _tourStops[_tourAt].Id));
         }
 
@@ -108,8 +137,8 @@ namespace SubtitleStudio
             if (st.Id == "welcome")
             {
                 b.Body = _tourFromHero
-                    ? Lang.T("בערך דקה: איך פותחים קובץ, מוסיפים כתוביות ויוצרים וידאו חדש.\nנעבוד על קובץ לדוגמה - שום דבר אצלכם לא ישתנה.\nאפשר לצאת בכל שלב.")
-                    : Lang.T("בערך דקה: איך מוסיפים כתוביות ויוצרים וידאו חדש.\nנעבור על המסך שפתוח עכשיו, בלי לשנות בו כלום.\nאפשר לצאת בכל שלב.");
+                    ? Lang.T("כשלוש דקות: איך פותחים קובץ, מוסיפים כתוביות ביד או אוטומטית, ויוצרים וידאו חדש.\nנעבוד על קובץ לדוגמה - שום דבר אצלכם לא ישתנה.\nאפשר לצאת בכל שלב.")
+                    : Lang.T("כשלוש דקות: איך מוסיפים כתוביות ביד או אוטומטית, ויוצרים וידאו חדש.\nנעבור על המסך שפתוח עכשיו, בלי לשנות בו כלום.\nאפשר לצאת בכל שלב.");
                 b.VoiceRow = TourVoice.Available;
                 b.Hero = true;
                 if (TourCanResume)
@@ -152,9 +181,89 @@ namespace SubtitleStudio
         private void ShowTourStop()
         {
             TourStop st = _tourStops[_tourAt];
+            TourMenuShow(st.Id);
             TourBubble b = TourBubbleFor(_tourAt);
             _tour.Go(TourTarget(st.Id), b, st.Live && _tourDemo);
             TourSay(b);
+        }
+
+        // ---------- התפריט הפתוח בתחנה ----------
+
+        private PopupMenu _tourMenu;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
+
+        /// <summary>התפריט שהסיור פתח, **כשהוא באמת על המסך** (null = אין). לא `Visible` של WinForms: במזעור ווינדוס מסתיר את החלונות
+        /// של החלון הראשי, ותפריט שנפתח ברגע השחזור נשאר מוסתר כשהדגל עדיין ״גלוי״ (נמצא בהרצה אמיתית, 7.12) - `TourWatch` פותח שוב.</summary>
+        internal PopupMenu TourMenuNow { get { return _tourMenu != null && !_tourMenu.IsDisposed && _tourMenu.IsHandleCreated && IsWindowVisible(_tourMenu.Handle) ? _tourMenu : null; } }
+
+        /// <summary>תחנה שמראה תפריט: איזה כפתור בסרגל (2 ״כתוביות״, 3 ״כלים״), אילו קבוצות ממנו, ואיזה פריט מודגש.</summary>
+        private static bool TourMenuSpec(string id, out int button, out string[] groups, out string mark)
+        {
+            button = 2; groups = null; mark = null;
+            switch (id)
+            {
+                case "auto": groups = new string[] { Lang.T("הבאת כתוביות") }; mark = Lang.T("תמלול אוטומטי"); break;
+                case "timing": groups = new string[] { Lang.T("תזמון") }; mark = Lang.T("תזמון אוטומטי לפי הדיבור"); break;
+                case "translate": groups = new string[] { Lang.T("טקסט ותרגום") }; mark = Lang.T("תרגום אוטומטי עם AI"); break;
+                case "style": groups = new string[] { Lang.T("מראה") }; mark = Lang.T("עיצוב הכתוביות"); break;
+                case "cut": button = 3; groups = new string[] { Lang.T("עריכה") }; mark = Lang.T("חיתוך קטעים"); break;
+                case "share": button = 3; groups = new string[] { Lang.T("שיתוף והמרה"), Lang.T("עוד") }; mark = Lang.T("הקטנת הקובץ"); break;
+                default: return false;
+            }
+            return true;
+        }
+
+        /// <summary>רק הקבוצות שביקשו מתוך התפריט המלא - הכותרת והפריטים שלה, עד הכותרת הבאה. **אותם פריטים** שהתפריט האמיתי בונה
+        /// (`SubtitleMenuItems`/`VideoMenuItems`): השם, ההסבר והאייקון תמיד כמו בתוכנה.</summary>
+        private static List<MenuItem> TourGroups(List<MenuItem> all, string[] groups)
+        {
+            List<MenuItem> r = new List<MenuItem>();
+            foreach (string head in groups)
+            {
+                bool inside = false;
+                foreach (MenuItem m in all)
+                {
+                    if (m.Header) inside = m.Text == head;
+                    if (inside) r.Add(m);
+                }
+            }
+            return r;
+        }
+
+        /// <summary>**התפריט האמיתי, פתוח מתחת לכפתור שלו, לתצוגה בלבד** (`PopupMenu` עם showOnly): בלי מיקוד ובלי לחיצות, והשכבה
+        /// עולה מעליו (`TourOverlay.Raise`) - החור מראה אותו. תחנה אחרת, יציאה וסיום סוגרים אותו.</summary>
+        private void TourMenuShow(string id)
+        {
+            TourMenuClose();
+            int bi;
+            string[] groups;
+            string mark;
+            if (!TourMenuSpec(id, out bi, out groups, out mark) || _toolbarBtns.Count <= bi) return;
+            Btn anchor = _toolbarBtns[bi];
+            if (!anchor.Visible || WindowState == FormWindowState.Minimized) return;
+            List<MenuItem> items = TourGroups(bi == 2 ? SubtitleMenuItems() : VideoMenuItems(), groups);
+            if (items.Count == 0) return;
+            PopupMenu pm = new PopupMenu(items, 350, true);
+            pm.Mark = pm.IndexOf(mark);
+            pm.ShowForTour(anchor, RectangleToScreen(ClientRectangle));
+            _tourMenu = pm;
+            // הכפתור ״לחוץ״ כמו כשהתפריט שלו פתוח באמת - התפריט רחב ממנו, והטבעת תופסת גם את הכפתור שלידו
+            _tourMenuBtn = anchor;
+            anchor.Checked = true;
+            if (_tour != null) _tour.Raise();
+        }
+
+        private Btn _tourMenuBtn;
+
+        private void TourMenuClose()
+        {
+            if (_tourMenuBtn != null) { _tourMenuBtn.Checked = false; _tourMenuBtn = null; }
+            if (_tourMenu == null) return;
+            PopupMenu pm = _tourMenu;
+            _tourMenu = null;
+            try { pm.Close(); pm.Dispose(); }
+            catch { }
         }
 
         private void TourSay(TourBubble b)
@@ -212,6 +321,7 @@ namespace SubtitleStudio
         private void TourExit(bool started)
         {
             if (started && _tourAt >= 1) { Settings.TourStep = _tourAt; Settings.SaveAll(); }
+            TourMenuClose();
             CloseTourDemo();
             _tourExiting = true;
             TourBubble b = TourExitBubble(started || TourCanResume);
@@ -236,6 +346,7 @@ namespace SubtitleStudio
             LocationChanged -= TourFollow;
             ClientSizeChanged -= TourFollow;
             TourVoice.Stop();
+            TourMenuClose();
             CloseTourDemo();
             t.FadeOut(null);
         }
@@ -251,6 +362,7 @@ namespace SubtitleStudio
             LocationChanged -= TourFollow;
             ClientSizeChanged -= TourFollow;
             TourVoice.Stop();
+            TourMenuClose();
             CloseTourDemo();
             try { t.Close(); t.Dispose(); }
             catch { }
@@ -339,9 +451,24 @@ namespace SubtitleStudio
                     r = TourCtl(_tl);
                     foreach (Btn b in _tlBtns) r = TourUnion(r, TourCtl(b));
                     return r;
-                case "subs": return _toolbarBtns.Count > 2 ? TourCtl(_toolbarBtns[2]) : r;
-                case "tools": return _toolbarBtns.Count > 3 ? TourCtl(_toolbarBtns[3]) : r;
+                case "auto":
+                case "timing":
+                case "translate":
+                case "style":
+                case "cut":
+                case "share":
+                {
+                    // הכפתור והתפריט שנפתח ממנו - רואים מאיפה הוא בא
+                    int bi; string[] groups; string mark;
+                    TourMenuSpec(id, out bi, out groups, out mark);
+                    if (_toolbarBtns.Count > bi) r = TourCtl(_toolbarBtns[bi]);
+                    PopupMenu pm = TourMenuNow;
+                    if (pm != null) r = TourUnion(r, RectangleToClient(pm.Bounds));
+                    return r;
+                }
+                case "save": return _toolbarBtns.Count > 1 ? TourCtl(_toolbarBtns[1]) : r;
                 case "export": return TourCtl(_exportBtn);
+                case "assistant": return TourCtl(_aiBtn);
                 case "help":
                     if (_hero != null && _hero.Visible) return TourHero(_hero.LinkRect(0));
                     return TourCtl(_moreBtn);

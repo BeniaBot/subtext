@@ -16,7 +16,8 @@ $env:SUBSTUDIO_TEST = '1'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @'
 using System.Runtime.InteropServices;
-public static class TourDpi { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }
+public static class TourDpi { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern System.IntPtr GetWindow(System.IntPtr h, uint cmd); }
 '@
 [void][TourDpi]::SetProcessDPIAware()
 [System.Windows.Forms.Application]::EnableVisualStyles()
@@ -90,6 +91,14 @@ function Shot($m, $file) {
     $bmp = New-Object Drawing.Bitmap $cs.Width, $cs.Height
     $g0 = [Drawing.Graphics]::FromImage($bmp)
     $g0.DrawImage($full, (New-Object Drawing.Rectangle 0, 0, $cs.Width, $cs.Height), (New-Object Drawing.Rectangle $bx, $by, $cs.Width, $cs.Height), [Drawing.GraphicsUnit]::Pixel)
+    # התפריט שהסיור פתח - חלון משלו, מעל החלון ומתחת לשכבה
+    $pm = P $m 'TourMenuNow'
+    if ($pm) {
+        $mb = New-Object Drawing.Bitmap $pm.Width, $pm.Height
+        $pm.DrawToBitmap($mb, (New-Object Drawing.Rectangle 0, 0, $pm.Width, $pm.Height))
+        $ml = $m.RectangleToClient($pm.Bounds)
+        $g0.DrawImage($mb, $ml.X, $ml.Y, $mb.Width, $mb.Height); $mb.Dispose()
+    }
     $g0.Dispose(); $full.Dispose()
     $themeT.GetField('ClipLog', $ST).SetValue($null, $c0); $themeT.GetField('BidiLog', $ST).SetValue($null, $b0)
     if ($t -and (P $t 'LastFrame')) { $lf = P $t 'LastFrame'; $g = [Drawing.Graphics]::FromImage($bmp); $g.DrawImage($lf, 0, 0, $lf.Width, $lf.Height); $g.Dispose() }
@@ -101,6 +110,11 @@ function Logs-On { $script:clip = New-Object 'System.Collections.Generic.List[st
     $themeT.GetField('ClipLog', $ST).SetValue($null, $script:clip); $themeT.GetField('BidiLog', $ST).SetValue($null, $script:bidi) }
 function Logs-Off { $themeT.GetField('ClipLog', $ST).SetValue($null, $null); $themeT.GetField('BidiLog', $ST).SetValue($null, $null) }
 
+$menuStops = @('auto', 'timing', 'translate', 'style', 'cut', 'share')
+$N = 17       # פתיחה + 16 תחנות
+# האם $top מעל $low בסדר החלונות (GW_HWNDPREV עד שמגיעים אליו)
+function Above($top, $low) { $hw = $low; for ($k = 0; $k -lt 2000; $k++) { $hw = [TourDpi]::GetWindow($hw, 3); if ($hw -eq [IntPtr]::Zero) { return $false }; if ($hw -eq $top) { return $true } }; return $false }
+function MenuOpen($m) { return ($null -ne (P $m 'TourMenuNow')) }
 function RectIn($r, $w, $h, $slack) { return ($r.Left -ge -$slack -and $r.Top -ge -$slack -and $r.Right -le $w + $slack -and $r.Bottom -le $h + $slack) }
 function Inter($a, $b) { $x = [Drawing.RectangleF]::Intersect($a, $b); return ($x.Width -gt 1 -and $x.Height -gt 1) }
 
@@ -126,6 +140,24 @@ function StopProblems($m, $label) {
     # בתוך המסומן מותר רק כשאין מקום מסביב: מסומן שתופס כמעט את כל הגובה או הרוחב
     $huge = (-not $hole.IsEmpty) -and ($hole.Height -gt $cs.Height * 0.6 -or $hole.Width -gt $cs.Width * 0.75)
     if (-not $hole.IsEmpty -and (Inter $bub $hole) -and -not $huge) { $bad += "$label/${id}: הבועה מכסה את המסומן" }
+    # תחנה של תפריט: התפריט האמיתי פתוח, לתצוגה בלבד, בתוך החלון ובתוך החור, פריט מודגש, והשכבה מעליו; בשאר - אין תפריט פתוח
+    $pm = P $m 'TourMenuNow'
+    if ($menuStops -contains $id) {
+        if ($null -eq $pm) { $bad += "$label/${id}: התפריט לא נפתח" }
+        else {
+            $mr = $m.RectangleToClient($pm.Bounds); $mrf = New-Object Drawing.RectangleF $mr.X, $mr.Y, $mr.Width, $mr.Height
+            if (-not (P $pm 'ShowOnly')) { $bad += "$label/${id}: התפריט לא במצב תצוגה" }
+            if ((P $pm 'Mark') -lt 0) { $bad += "$label/${id}: אין פריט מודגש" }
+            if (-not (RectIn $mrf $cs.Width $cs.Height 0)) { $bad += "$label/${id}: התפריט יוצא מהחלון $mr" }
+            if (-not $hole.Contains($mrf)) { $bad += "$label/${id}: התפריט $mr לא בתוך החור $hole" }
+            if (-not (Above $t.Handle $pm.Handle)) { $bad += "$label/${id}: השכבה לא מעל התפריט" }
+            if ($pm.ContainsFocus -or [System.Windows.Forms.Form]::ActiveForm -eq $pm) { $bad += "$label/${id}: התפריט לקח את המיקוד" }
+        }
+    } elseif ($null -ne $pm) { $bad += "$label/${id}: נשאר תפריט פתוח" }
+    # הכפתור של התפריט ״לחוץ״ רק בזמן שהתפריט שלו פתוח
+    $pressed = @((F $m '_toolbarBtns') | Where-Object { $_.Checked } | ForEach-Object { $_.Text })
+    $wantPressed = if ($menuStops -contains $id) { 1 } else { 0 }
+    if ($pressed.Count -ne $wantPressed) { $bad += "$label/${id}: כפתורים לחוצים בסרגל: $($pressed -join ',')" }
     $btns = @((Call $t 'Buttons' @()))
     if ($btns.Count -eq 0) { $bad += "$label/${id}: אין כפתורים" }
     for ($i = 0; $i -lt $btns.Count; $i++) {
@@ -151,7 +183,7 @@ foreach ($sz in $sizes) {
     Call $m 'StartTour' @($false) | Out-Null; Pump 40
     $stops = P $m 'TourStopsNow'
     $n = $stops.Count
-    Check "$tag הסיור התחיל, 11 תחנות (פתיחה + 10)" ((P $m 'TourActive') -and $n -eq 11) "$n"
+    Check "$tag הסיור התחיל, $N תחנות (פתיחה + $($N - 1))" ((P $m 'TourActive') -and $n -eq $N) "$n"
     $t = P $m 'Tour'
     Check "$tag בפתיחה: הכול מוחשך, הבועה באמצע, ״מתחילים״ ו״לא עכשיו״" ((F $t 'HoleNow').IsEmpty -and (Ids $m) -eq 'start,later' -or (Ids $m) -eq 'voice,start,later') (Ids $m)
     $probs = @(StopProblems $m $tag)
@@ -172,17 +204,32 @@ foreach ($sz in $sizes) {
     Check "$tag רק הנגן ו״כתובית חדשה״ פתוחים ללחיצה" (($live -join ',') -eq 'player,add') ($live -join ',')
     Check "$tag קובץ הדוגמה פתוח מהתחנה השנייה עד הסוף" ($demoAt.Count -eq $n - 2 -and $demoAt[0] -eq 2) ($demoAt -join ',')
     Check "$tag בתחנה האחרונה: ״סיום״, בלי ״יציאה״" ((Ids $m) -match '^(voice,)?next,prev$') (Ids $m)
-    # גודל החלון משתנה באמצע: החור הולך עם המסומן
-    Press $m 'prev'; Press $m 'prev'; Press $m 'prev'      # ״תפריט הכתוביות״ - בסרגל, זז עם רוחב החלון
+    # גודל החלון משתנה באמצע: החור הולך עם המסומן - כאן תחנה עם תפריט פתוח (הכפתור בסרגל זז עם רוחב החלון, והתפריט איתו)
+    while ((P $m 'TourAt') -gt 1 -and (P $m 'TourStopsNow')[(P $m 'TourAt')].Id -ne 'translate') { Press $m 'prev' }
     $m.ClientSize = New-Object Drawing.Size ([int]($w * 0.92)), $h
     Pump 80
-    $tg = Call $m 'TourTarget' @('subs'); $tg.Inflate([float][Math]::Round(6 * $Scale), [float][Math]::Round(6 * $Scale))
+    $pmN = P $m 'TourMenuNow'
+    $tg = Call $m 'TourTarget' @('translate'); $tg.Inflate([float][Math]::Round(6 * $Scale), [float][Math]::Round(6 * $Scale))
     $hn = (F $t 'HoleNow')
-    Check "$tag החלון קטן - החור עבר עם הכפתור" ([Math]::Abs($hn.X - $tg.X) -le 1 -and [Math]::Abs($hn.Width - $tg.Width) -le 1) "$hn / $tg"
+    # התפריט צמוד לכפתור במקום החדש: מתחתיו, ומיושר לקצה שלו בכיוון הקריאה (ימין בעברית, שמאל באנגלית)
+    $sb = $m.RectangleToClient((F $m '_toolbarBtns')[2].RectangleToScreen((F $m '_toolbarBtns')[2].ClientRectangle))
+    $glued = $false
+    if ($pmN) { $mr = $m.RectangleToClient($pmN.Bounds)
+        $edge = if ($Lang -eq 'en') { [Math]::Abs($mr.Left - $sb.Left) } else { [Math]::Abs($mr.Right - $sb.Right) }
+        $glued = $edge -le 1 -and $mr.Top -ge $sb.Bottom -and $mr.Top -le $sb.Bottom + 8 }
+    Check "$tag החלון קטן - התפריט צמוד לכפתור, והחור עליו" ($glued -and [Math]::Abs($hn.X - $tg.X) -le 1 -and [Math]::Abs($hn.Width - $tg.Width) -le 1 -and [Math]::Abs($hn.Height - $tg.Height) -le 1) "$sb / $(if ($pmN) { $m.RectangleToClient($pmN.Bounds) }) / $hn / $tg"
     Check "$tag החלון קטן - הבועה עדיין בתוכו" (RectIn (F $t 'BubbleNow') $m.ClientSize.Width $m.ClientSize.Height 0) "$((F $t 'BubbleNow'))"
     $m.ClientSize = New-Object Drawing.Size $w, $h
     Pump 40
+    # מזעור ושחזור בתחנה עם תפריט: נסגר, וחוזר (בהרצה אמיתית לא חזר - באירוע השחזור החלון עוד ״ממוזער״)
+    $m.WindowState = [System.Windows.Forms.FormWindowState]::Minimized; Pump 200
+    $closedMin = -not (MenuOpen $m)
+    $m.WindowState = [System.Windows.Forms.FormWindowState]::Normal; Pump 700
+    Check "$tag מזעור ושחזור בתחנה עם תפריט - נסגר, וחוזר" ($closedMin -and (MenuOpen $m) -and @(StopProblems $m $tag).Count -eq 0) "$closedMin / $(MenuOpen $m) / $(@(StopProblems $m $tag) -join '; ')"
+    # סיום באמצע תחנה עם תפריט - התפריט נסגר עם הסיור
+    $pmE = P $m 'TourMenuNow'
     Call $m 'EndTour' @() | Out-Null; Pump 40
+    Check "$tag סיום בתחנה עם תפריט - התפריט נסגר" ($null -ne $pmE -and $pmE.IsDisposed -and -not (MenuOpen $m)) ''
     CloseMain $m
 }
 
@@ -265,7 +312,19 @@ $hero = F $m '_hero'; $doc = F $m '_doc'
 Call $m 'StartTour' @($false) | Out-Null; Pump 30
 Press $m 'restart'
 Check '״להתחיל מההתחלה״ - התחנה הראשונה' ((P $m 'TourAt') -eq 1) ''
-while ((P $m 'TourAt') -lt 10) { Press $m 'next' }
+# יציאה בתחנה עם תפריט: התפריט נסגר; ובחזרה לאותה תחנה - נפתח שוב
+while ((P $m 'TourAt') -lt $N - 1 -and (P $m 'TourStopsNow')[(P $m 'TourAt')].Id -ne 'auto') { Press $m 'next' }
+Check 'בתחנה ״כתוביות בלי להקליד״ - תפריט הכתוביות פתוח' (MenuOpen $m) ''
+Press $m 'next'
+Check 'בתחנה הבאה - תפריט חדש במקומו (תזמון)' ((MenuOpen $m) -and (P (P $m 'TourMenuNow') 'Mark') -ge 0) ''
+Press $m 'prev'
+[void](Key $m 'Escape'); Pump 30
+Check 'Esc בתחנה עם תפריט - התפריט נסגר' (-not (MenuOpen $m) -and (P $m 'TourActive')) ''
+Press $m 'done'
+Call $m 'StartTour' @($false) | Out-Null; Pump 30
+Press $m 'resume'
+Check '״להמשיך״ לתחנה עם תפריט - התפריט נפתח שוב' ((P $m 'TourStopsNow')[(P $m 'TourAt')].Id -eq 'auto' -and (MenuOpen $m)) "$((P $m 'TourStopsNow')[(P $m 'TourAt')].Id)"
+while ((P $m 'TourAt') -lt $N - 1) { Press $m 'next' }
 Press $m 'next'
 Check '״סיום״: הסיור נסגר, הדוגמה נסגרה, מסך הפתיחה חזר' (-not (P $m 'TourActive') -and -not (P $m 'TourDemoOpen') -and $hero.Visible -and $doc.Cues.Count -eq 0 -and -not $doc.Dirty) ''
 Check '״סיום״ מאפס את התחנה (הפעם הבאה - מההתחלה)' ((GetS 'TourStep') -eq 0 -and (DiskVal 'tourstep') -eq '0') "$(DiskVal 'tourstep')"
@@ -310,15 +369,15 @@ $doc.Dirty = $true
 Logs-On
 Call $m 'StartTour' @($false) | Out-Null; Pump 30
 $stops = P $m 'TourStopsNow'
-Check 'בלי מסך הפתיחה: ״פתיחה״ במקום ״מתחילים כאן״' ($stops[1].Id -eq 'open' -and $stops.Count -eq 11) $stops[1].Id
+Check 'בלי מסך הפתיחה: ״פתיחה״ במקום ״מתחילים כאן״' ($stops[1].Id -eq 'open' -and $stops.Count -eq $N) $stops[1].Id
 Press $m 'start'
 $probs = @(); $live = 0
-for ($i = 1; $i -lt 11; $i++) {
+for ($i = 1; $i -lt $N; $i++) {
     $probs += @(StopProblems $m 'file')
     if ((P (P $m 'Tour') 'HoleLive')) { $live++ }
     if (P $m 'TourDemoOpen') { $probs += "file/${i}: נפתח קובץ דוגמה" }
     Shot $m (Join-Path $shots ("tour-$look-file-{0:00}-{1}.png" -f $i, $stops[$i].Id))
-    if ($i -lt 10) { Press $m 'next' }
+    if ($i -lt $N - 1) { Press $m 'next' }
 }
 Logs-Off
 Check 'קובץ פתוח: כל התחנות במקום, בלי דוגמה' ($probs.Count -eq 0) ("`n     " + ($probs -join "`n     "))

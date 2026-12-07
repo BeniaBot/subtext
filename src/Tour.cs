@@ -271,6 +271,25 @@ namespace SubtitleStudio
         [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr dc);
         [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
         [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+        /// <summary>מעל כל חלון אחר של התוכנה - אחרי שהסיור פתח תפריט (`PopupMenu.ShowForTour`), שנפתח מעל השכבה. בלי לקחת מיקוד.</summary>
+        public void Raise()
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);     // HWND_TOP; SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+        }
+
+        [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr h, uint cmd);
+
+        /// <summary>**<paramref name="w"/> ממש מתחת לשכבה** - התפריט של הסיור: מעל החלון הראשי ומתחת לעמעום. אחרי מזעור ושחזור ווינדוס השאיר
+        /// אותו **מתחת לחלון הראשי** (נמדד בהרצה אמיתית, 7.12: ״גלוי״, במקום הנכון, ולא נראה - החור היה ריק). כבר שם - לא נוגעים.</summary>
+        public void KeepBelow(Form w)
+        {
+            if (IsDisposed || !IsHandleCreated || w == null || w.IsDisposed || !w.IsHandleCreated) return;
+            if (GetWindow(Handle, 2) == w.Handle) return;      // GW_HWNDNEXT
+            SetWindowPos(w.Handle, Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+        }
 
         private sealed class Hit
         {

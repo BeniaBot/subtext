@@ -1462,8 +1462,13 @@ namespace SubtitleStudio
         /// <summary>כמה עמודות יצאו בסידור האחרון. לבדיקות.</summary>
         internal int Columns { get { return _cols; } }
 
-        public PopupMenu(System.Collections.Generic.List<MenuItem> items, int width)
+        public PopupMenu(System.Collections.Generic.List<MenuItem> items, int width) : this(items, width, false) { }
+
+        /// <summary><paramref name="showOnly"/> - **לסיור המודרך (0.9)**: התפריט מוצג ולא לוקח מיקוד (המקשים נשארים בחלון הראשי,
+        /// ושכבת הסיור מעליו), לא מגיב לעכבר ולמקלדת, ופריט אחד מודגש (`Mark`). נסגר רק כשהסיור סוגר אותו.</summary>
+        public PopupMenu(System.Collections.Generic.List<MenuItem> items, int width, bool showOnly)
         {
+            _showOnly = showOnly;
             _items = items;
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
@@ -1480,6 +1485,62 @@ namespace SubtitleStudio
         }
 
         private bool _framed;
+
+        // ---- תצוגה בלבד (הסיור) ----
+        private readonly bool _showOnly;
+        private int _mark = -1;
+
+        /// <summary>התפריט פתוח בשביל הסיור - בלי מיקוד ובלי לחיצות.</summary>
+        internal bool ShowOnly { get { return _showOnly; } }
+
+        /// <summary>הפריט המודגש בסיור (‎-1 = אף אחד).</summary>
+        internal int Mark { get { return _mark; } set { _mark = value; Invalidate(); } }
+
+        /// <summary>המקום של הפריט הראשון שהטקסט שלו <paramref name="text"/> (‎-1 = אין).</summary>
+        internal int IndexOf(string text)
+        {
+            for (int i = 0; i < _items.Count; i++)
+                if (!_items[i].Header && !_items[i].Separator && _items[i].Text == text) return i;
+            return -1;
+        }
+
+        protected override bool ShowWithoutActivation { get { return _showOnly; } }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                if (_showOnly) cp.ExStyle |= 0x08000000 | 0x80;     // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
+                return cp;
+            }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (_showOnly && m.Msg == 0x21) { m.Result = (IntPtr)3; return; }     // WM_MOUSEACTIVATE ← MA_NOACTIVATE
+            base.WndProc(ref m);
+        }
+
+        /// <summary>**הסיור:** מתחת לכפתור כמו `ShowUnder`, אבל בתוך <paramref name="area"/> (אזור הלקוח של החלון הראשי, במסך) - שכבת
+        /// הסיור מכסה רק אותו - ובלי `Activate`.</summary>
+        internal void ShowForTour(Control anchor, Rectangle area)
+        {
+            PlaceForTour(anchor, area);
+            Show(anchor.FindForm());
+        }
+
+        /// <summary>המקום לפי הכפתור והחלון (גם כשהחלון זז או משנה גודל באמצע).</summary>
+        internal void PlaceForTour(Control anchor, Rectangle area)
+        {
+            Point p = anchor.PointToScreen(new Point(anchor.Width, anchor.Height + 4));
+            Arrange(Math.Max(RowH * 2, area.Bottom - Theme.S(10) - p.Y));
+            int x = Lang.Rtl ? p.X - Width : anchor.PointToScreen(Point.Empty).X;
+            if (x + Width > area.Right - Theme.S(10)) x = area.Right - Width - Theme.S(10);
+            if (x < area.Left + Theme.S(10)) x = area.Left + Theme.S(10);
+            Location = new Point(x, p.Y);
+        }
+
         private static Color MenuRim { get { return Theme.Dark ? Theme.Mix(Theme.Panel, Color.White, 0.13f) : Theme.Mix(Color.White, Color.Black, 0.17f); } }
 
         private static int HeightOf(MenuItem m) { return m.Separator ? SepH : (m.Header ? HeadRowH : RowH); }
@@ -1630,7 +1691,7 @@ namespace SubtitleStudio
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            int i = IndexAt(e.Location);
+            int i = _showOnly ? -1 : IndexAt(e.Location);
             if (i != _hover) { _hover = i; Invalidate(); }
             base.OnMouseMove(e);
         }
@@ -1639,6 +1700,7 @@ namespace SubtitleStudio
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
+            if (_showOnly) { base.OnMouseClick(e); return; }
             int i = IndexAt(e.Location);
             if (i >= 0 && _items[i].Enabled && _items[i].Click != null)
             {
@@ -1653,6 +1715,7 @@ namespace SubtitleStudio
         /// התעלם מהמקלדת - Esc לא סגר את רשימת האיכות ב״המרת פורמט״.</summary>
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (_showOnly) return base.ProcessCmdKey(ref msg, keyData);
             switch (keyData)
             {
                 case Keys.Escape: Close(); return true;
@@ -1702,10 +1765,10 @@ namespace SubtitleStudio
                         new RectangleF(r.Left + Theme.S(14), y + Theme.S(8), r.Width - Theme.S(28), Theme.S(18)), Theme.SfUi);
                     continue;
                 }
-                if (i == _hover && m.Enabled)
+                if ((i == _hover || i == _mark) && m.Enabled)
                 {
                     RectangleF hr = new RectangleF(r.Left + Theme.S(6), y + 1, r.Width - Theme.S(12), RowH - 2);
-                    Theme.FillRound(g, hr, Theme.S(8), Theme.Mix(Theme.Hover, Theme.Accent, 0.10f));
+                    Theme.FillRound(g, hr, Theme.S(8), Theme.Mix(Theme.Hover, Theme.Accent, i == _mark ? 0.24f : 0.10f));
                     Surface.Rim(g, hr, Theme.S(8), Color.FromArgb(Theme.Dark ? 22 : 0, 255, 255, 255), Color.FromArgb(0, 0, 0, 0));
                 }
                 Color fg = m.Enabled ? Theme.Text : Theme.TextFaint;

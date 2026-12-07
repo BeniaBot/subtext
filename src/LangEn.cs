@@ -1289,16 +1289,25 @@ namespace SubtitleStudio
             "לחיצה על שורה מעבירה אליה את הנגן. בקליק ימני - איות, חלוקה ואיחוד.", "Click a row to move the player there. Right-click for spelling, split and merge.",
             "פס הקול", "The audio strip",
             "רואים איפה מדברים. גוררים כתובית כדי להזיז אותה, ומושכים את הקצה כדי להאריך.", "See where people speak. Drag a subtitle to move it, and pull its edge to make it longer.",
-            "תפריט הכתוביות", "The Subtitles menu",
-            "תמלול אוטומטי, תרגום, יבוא טקסט, תזמון ועיצוב הכתוביות.", "Automatic transcription, translation, text import, timing and subtitle style.",
-            "תפריט הכלים", "The Tools menu",
-            "חיתוך, טשטוש וצנזורה, המרה, יצירת GIF והקטנת הקובץ - לווידאו וגם לקול.", "Cut, blur and censor, convert, make a GIF and shrink the file - for video and audio alike.",
+            "כתוביות בלי להקליד", "Subtitles without typing",
+            "בתפריט ״כתוביות״: התמלול האוטומטי מקשיב וכותב לבד. יש לכם כבר את הטקסט? ״יצירת כתוביות מטקסט״ מחלקת ומתזמנת אותו.", "In the Subtitles menu: automatic transcription listens and writes for you. Already have the text? “Make subtitles from text” splits and times it.",
+            "הכתוביות מקדימות או מאחרות? ״הזזת תזמון״ מזיזה את כולן. ״תזמון אוטומטי לפי הדיבור״ מתאים אותן לקול - בלי אינטרנט.", "Subtitles too early or too late? “Shift timing” moves them all. “Automatic timing by speech” matches them to the voice - no internet needed.",
+            "איות ותרגום", "Spelling and translation",
+            "בדיקת איות, תרגום לשפה אחרת בלי לגעת בתזמונים, וחיפוש והחלפה בכל הכתוביות בבת אחת.", "Spell check, translation into another language without touching the timing, and find and replace across all subtitles at once.",
+            "איך הכתוביות נראות", "How the subtitles look",
+            "גופן, גודל, צבע, רקע ומיקום על המסך - ורואים מיד על התמונה איך זה ייראה בווידאו.", "Font, size, color, background and position - and the picture shows right away how it will look in the video.",
+            "שומר את הכתוביות לקובץ שכל נגן ואתר מכירים. כדי להמשיך אחר כך מאותה נקודה - ״שמירת הפרויקט״ בתפריט הכתוביות.", "Saves the subtitles to a file every player and website knows. To pick up later from the same point - “Save the project” in the Subtitles menu.",
+            "חיתוך וטשטוש", "Cut and blur",
+            "בתפריט ״כלים״: חותכים קטעים מהקובץ, ומסתירים פנים, שלט או כיתוב - באזור ובזמן שבוחרים.", "In the Tools menu: cut sections out of the file, and hide a face, a sign or text - in the area and at the time you choose.",
+            "לשתף ולהמיר", "Share and convert",
+            "קובץ קטן לוואטסאפ, סוג קובץ אחר - גם רק הקול מתוך וידאו - או GIF מהקטע המסומן. ועוד כלים ב״כלים נוספים״.", "A small file for WhatsApp, another file type - even just the audio from a video - or a GIF from the marked part. And more in “More tools”.",
+            "כותבים או אומרים מה רוצים - ״תתרגם לאנגלית״, ״תמצא איפה מדברים על המחיר״ - והוא עושה. בפעם הראשונה הוא מסביר איך משיגים מפתח חינמי של גוגל.", "Type or say what you want - “translate to English”, “find where they talk about the price” - and it does it. The first time, it explains how to get a free Google key.",
             "וידאו חדש עם הכתוביות", "A new video with the subtitles",
             "בסוף לוחצים כאן. נוצר קובץ חדש, והמקור לא משתנה.", "When you're done, click here. A new file is created, and the original stays as it is.",
             "תמיד כאן", "Always here",
             "הסיור, הקיצורים והסבר קצר - בכפתור הזה. בהצלחה!", "The tour, the shortcuts and a short guide - all behind this button. Good luck!",
-            "בערך דקה: איך פותחים קובץ, מוסיפים כתוביות ויוצרים וידאו חדש.\nנעבוד על קובץ לדוגמה - שום דבר אצלכם לא ישתנה.\nאפשר לצאת בכל שלב.", "About a minute: how to open a file, add subtitles and make a new video.\nWe'll use a sample file - nothing of yours will change.\nYou can leave at any step.",
-            "בערך דקה: איך מוסיפים כתוביות ויוצרים וידאו חדש.\nנעבור על המסך שפתוח עכשיו, בלי לשנות בו כלום.\nאפשר לצאת בכל שלב.", "About a minute: how to add subtitles and make a new video.\nWe'll go over the screen that's open now, without changing anything.\nYou can leave at any step.",
+            "כשלוש דקות: איך פותחים קובץ, מוסיפים כתוביות ביד או אוטומטית, ויוצרים וידאו חדש.\nנעבוד על קובץ לדוגמה - שום דבר אצלכם לא ישתנה.\nאפשר לצאת בכל שלב.", "About three minutes: how to open a file, add subtitles by hand or automatically, and make a new video.\nWe'll use a sample file - nothing of yours will change.\nYou can leave at any step.",
+            "כשלוש דקות: איך מוסיפים כתוביות ביד או אוטומטית, ויוצרים וידאו חדש.\nנעבור על המסך שפתוח עכשיו, בלי לשנות בו כלום.\nאפשר לצאת בכל שלב.", "About three minutes: how to add subtitles by hand or automatically, and make a new video.\nWe'll go over the screen that's open now, without changing anything.\nYou can leave at any step.",
             "להמשיך מאיפה שעצרתי", "Continue where I left off",
             "להתחיל מההתחלה", "Start over",
             "לא עכשיו", "Not now",
@@ -1506,6 +1515,8 @@ namespace SubtitleStudio
             "קובץ אודיו בלבד", "Audio file only",
             "פתיחת וידאו, קובץ קול או כתוביות (Ctrl+O)", "Open a video, audio or subtitle file (Ctrl+O)",
             "שמירת הכתוביות (Ctrl+S)", "Save the subtitles (Ctrl+S)",
+        };
+        private static readonly string[] P5 = new string[] {
             "שמירה בשם", "Save as",
             "שמירת הכתוביות לקובץ חדש, בפורמט לבחירה (Ctrl+Shift+S)", "Save the subtitles to a new file, in a format you choose (Ctrl+Shift+S)",
             "צריבה בתמונה או ערוץ כתוביות נפרד (F5)", "Burn into the picture, or a separate subtitle track (F5)",
@@ -1515,8 +1526,6 @@ namespace SubtitleStudio
             "ניגון / עצירה", "Play / pause",
             "מקש הרווח", "The space bar",
             "עזרה", "Help",
-        };
-        private static readonly string[] P5 = new string[] {
             "ארבעה שלבים וכל הקיצורים (F1)", "Four steps and all the shortcuts (F1)",
             "מצב כהה / בהיר", "Dark / light mode",
             "החלפת הערכה", "Switch the theme",
@@ -1808,6 +1817,8 @@ namespace SubtitleStudio
             "בוחרים אזור ברשימה או על התמונה כדי לשנות אותו.\nאזור חדש: גוררים על התמונה, איפה שצריך להסתיר.", "Pick an area in the list or on the picture to change it.\nNew area: drag on the picture, where it should be hidden.",
             "מ-{0} עד הסוף", "from {0} to the end",
             "מההתחלה עד {0}", "from the start to {0}",
+        };
+        private static readonly string[] P6 = new string[] {
             "מ-{0} עד {1}", "from {0} to {1}",
             " (עיגול)", " (oval)",
             "אזור {0}", "Area {0}",
@@ -1817,8 +1828,6 @@ namespace SubtitleStudio
             "לשנות למלבן", "Make it a rectangle",
             "לשנות לעיגול", "Make it an oval",
             "מחיקת האזור", "Delete the area",
-        };
-        private static readonly string[] P6 = new string[] {
             "לצאת בלי לשמור?", "Leave without saving?",
             "השינויים באזורים לא יישמרו.", "The changes to the areas will not be saved.",
             "להמשיך לערוך", "Keep editing",
@@ -2110,6 +2119,8 @@ namespace SubtitleStudio
             "קטן", "Small",
             "בינוני", "Medium",
             "גדול", "Large",
+        };
+        private static readonly string[] P7 = new string[] {
             "לצ׳אט", "for chat",
             "תמונה מונפשת", "Animated image",
             "יישמר ברגע שיהיה מוכן…", "Will be saved as soon as it's ready…",
@@ -2119,8 +2130,6 @@ namespace SubtitleStudio
             "מכין את ה-GIF…", "Making the GIF…",
             "לא הצלחנו ליצור GIF מהקטע הזה.", "Couldn't make a GIF from this section.",
             "{0} תמונות בשנייה", "{0} frames a second",
-        };
-        private static readonly string[] P7 = new string[] {
             "חוזר בלולאה", "loops",
             "השמירה נכשלה", "Saving failed",
             "מה לשמור", "What to keep",

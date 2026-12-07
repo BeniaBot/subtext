@@ -11,7 +11,9 @@
 # 4. **בתוך החלון**: פתיחה אמיתית, בלי טעינת SRT שיושב ליד הסרט, סרט
 #    חסר, מה שואלים ביציאה, גיבוי ושחזור.
 #
-# צפוי: 108 בדיקות. **פחות מזה = משהו דולג.**
+# 5-6. **המתקין** (דורש מתקין בנוי): שיוך הסיומת, וההתקנה לכל המשתמשים (/allusers) - בלי הרשאות מנהל.
+#
+# צפוי: 134 בדיקות. **פחות מזה = משהו דולג.**
 $ErrorActionPreference = 'Stop'
 $env:SUBSTUDIO_TEST = '1'
 Add-Type -AssemblyName System.Windows.Forms
@@ -486,6 +488,93 @@ if (Test-Path $setupExe) {
     Check 'הסיומת של תוכנה אחרת נשארת' ((Get-ItemProperty ($hk + '\.subtext')).'(default)' -eq 'Other.App') ''
     Remove-Item ('HKCU:\' + $testRoot) -Recurse -Force -ErrorAction SilentlyContinue
     Check 'השיוכים האמיתיים לא נגעו בהם' ((Test-Path 'HKCU:\Software\Classes\.subtext') -eq $realExt) ''
+}
+
+# ================= 6. התקנה לכל המשתמשים (/allusers) =================
+# הבקשה של פרויקט ה-ISO (0.9). כאן רק החלקים שאפשר לבדוק בלי הרשאות מנהל: הפרסור, שורת ה-Active Setup, הרישום
+# (לענף משלנו ב-HKCU), ההעתקה וההסרה של התיקייה המשותפת (בתיקייה זמנית). **ההרצה האמיתית - רק במכונה הנקייה**
+# (`build\test-allusers-vm.ps1`): היא כותבת ל-HKLM ול-Program Files.
+Write-Host 'התקנה לכל המשתמשים'
+if ($sasm) {
+    $optT = $sasm.GetType('SubtitleStudioSetup.Options')
+    $auT = $sasm.GetType('SubtitleStudioSetup.AllUsers')
+    function Opt([string[]]$a) { $optT.GetMethod('Parse', $ST).Invoke($null, @(,$a)) }
+    function OF($o, $n) { $optT.GetField($n).GetValue($o) }
+    function AU($n) { $auT.GetMethod($n, $ST) }
+
+    $o = Opt @('/S', '/desktop', '/allusers')
+    Check '/S /desktop /allusers: לכל המשתמשים, שקט, עם קיצור' ((OF $o 'AllUsers') -and (OF $o 'Silent') -and (OF $o 'Desktop') -and -not (OF $o 'Uninstall')) ''
+    $o = Opt @('/allusers')
+    Check '/allusers לבד: שקט תמיד, ובלי קיצור בשולחן העבודה' ((OF $o 'Silent') -and -not (OF $o 'Desktop')) ''
+    $o = Opt @('/uninstall', '/allusers')
+    Check '/uninstall /allusers: הסרה של החלק המשותף, שקטה' ((OF $o 'Uninstall') -and (OF $o 'AllUsers') -and (OF $o 'Silent')) ''
+
+    $shared = 'C:\Program Files\Subtext\Setup\Subtext-Setup.exe'
+    $stub = (AU 'StubPath').Invoke($null, @([string]$shared, $true))
+    Check 'StubPath: הנתיב במרכאות, /S /desktop /activesetup' ($stub -eq ('"' + $shared + '" /S /desktop /activesetup')) $stub
+    $o = Opt ($stub.Substring($shared.Length + 3) -split ' ')
+    Check 'מה שווינדוס מריץ בכניסה: התקנה שקטה עם קיצור, ו**לא** /allusers שוב' ((OF $o 'Silent') -and (OF $o 'Desktop') -and (OF $o 'ActiveSetup') -and -not (OF $o 'AllUsers')) ''
+    $stub2 = (AU 'StubPath').Invoke($null, @([string]$shared, $false))
+    Check 'בלי /desktop - גם בכניסה בלי קיצור' ($stub2 -eq ('"' + $shared + '" /S /activesetup')) $stub2
+    $sd = $auT.GetProperty('SharedDir', $ST).GetValue($null)
+    Check 'התיקייה המשותפת: Program Files\Subtext\Setup (של 64 ביט)' ($sd -eq (Join-Path $env:ProgramW6432 'Subtext\Setup')) $sd
+
+    # הרישום - לענף בדיקה ב-HKCU, לא ל-HKLM
+    $tRoot = 'Software\SubtextTest-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $tKey = $tRoot + '\Active Setup\Installed Components\Subtext'
+    $hkcu = [Microsoft.Win32.Registry]::CurrentUser
+    (AU 'Register').Invoke($null, @($hkcu, [string]$tKey, [string]$stub)) | Out-Null
+    $v = Get-ItemProperty ('HKCU:\' + $tKey)
+    Check 'Active Setup: StubPath, Version 1,0,0,0, IsInstalled 1, שם' ($v.StubPath -eq $stub -and $v.Version -eq '1,0,0,0' -and $v.IsInstalled -eq 1 -and $v.'(default)' -eq 'Subtext') ($v.Version + ' / ' + $v.IsInstalled)
+    (AU 'Register').Invoke($null, @($hkcu, [string]$tKey, [string]$stub2)) | Out-Null
+    $v = Get-ItemProperty ('HKCU:\' + $tKey)
+    Check 'הרצה חוזרת: StubPath מתעדכן, Version **לא עולה** (אחרת רץ שוב אצל כולם)' ($v.StubPath -eq $stub2 -and $v.Version -eq '1,0,0,0') $v.Version
+    (AU 'Unregister').Invoke($null, @($hkcu, [string]$tKey)) | Out-Null
+    Check 'הסרה: המפתח נמחק' (-not (Test-Path ('HKCU:\' + $tKey))) ''
+    Remove-Item ('HKCU:\' + $tRoot) -Recurse -Force -ErrorAction SilentlyContinue
+
+    # התיקייה המשותפת - בתיקייה זמנית
+    $pf = Join-Path $work 'pf'
+    $sdir = Join-Path $pf 'Subtext\Setup'
+    $sexe = Join-Path $sdir 'Subtext-Setup.exe'
+    $srcA = Join-Path $work 'setup-a.exe'; [IO.File]::WriteAllBytes($srcA, [byte[]](1..200))
+    $srcB = Join-Path $work 'setup-b.exe'; [IO.File]::WriteAllBytes($srcB, [byte[]](50..90))
+    $pa = @([string]$srcA, [string]$sexe, $null)
+    $r = (AU 'PlaceShared').Invoke($null, $pa)
+    Check 'העתקה לתיקייה המשותפת (נוצרת), בלי קובץ זמני שנשאר' ($r -and (Get-FileHash $sexe).Hash -eq (Get-FileHash $srcA).Hash -and -not (Test-Path ($sexe + '.new'))) ([string]$pa[2])
+    $pa = @([string]$srcB, [string]$sexe, $null)
+    $r = (AU 'PlaceShared').Invoke($null, $pa)
+    Check 'הרצה חוזרת עם מתקין אחר: העותק המשותף מוחלף' ($r -and (Get-FileHash $sexe).Hash -eq (Get-FileHash $srcB).Hash) ([string]$pa[2])
+    $pa = @([string]$sexe, [string]$sexe, $null)
+    $r = (AU 'PlaceShared').Invoke($null, $pa)
+    Check 'הורץ מהעותק המשותף עצמו: לא נוגעים בו' ($r -and (Get-FileHash $sexe).Hash -eq (Get-FileHash $srcB).Hash) ''
+
+    $later = (AU 'RemoveShared').Invoke($null, @([string]$sdir, [string]$srcA))
+    Check 'הסרה: הקובץ, Setup ו-Subtext נמחקו (ריקות), שום דבר לא נדחה לאתחול' ((-not $later) -and -not (Test-Path (Join-Path $pf 'Subtext'))) ''
+    [void](AU 'PlaceShared').Invoke($null, @([string]$srcA, [string]$sexe, $null))
+    Set-Content (Join-Path $pf 'Subtext\Subtext.exe') 'manual install' -Encoding ASCII
+    [void](AU 'RemoveShared').Invoke($null, @([string]$sdir, [string]$srcA))
+    Check 'התקנה ידנית ב-Program Files\Subtext: רק Setup נמחקה, השאר נשאר' ((-not (Test-Path $sdir)) -and (Test-Path (Join-Path $pf 'Subtext\Subtext.exe'))) ''
+    [void](AU 'PlaceShared').Invoke($null, @([string]$srcA, [string]$sexe, $null))
+    Set-Content (Join-Path $sdir 'notes.txt') 'foreign' -Encoding ASCII
+    [void](AU 'RemoveShared').Invoke($null, @([string]$sdir, [string]$srcA))
+    Check 'קובץ זר ב-Setup: המתקין נמחק, התיקייה נשארת' ((-not (Test-Path $sexe)) -and (Test-Path (Join-Path $sdir 'notes.txt'))) ''
+
+    # כניסה של משתמש (Active Setup): מי שכבר מותקן אצלו - לא נוגעים
+    $mine = Join-Path $work 'user-install'
+    New-Item -ItemType Directory $mine | Out-Null
+    $ex = $auT.GetMethod('Existing', $ST, $null, [Type[]]@([string]), $null)
+    Check 'משתמש בלי התקנה: מתקינים לו' ($null -eq $ex.Invoke($null, @([string]$mine)) -and $null -eq $ex.Invoke($null, @([string]''))) ''
+    Set-Content (Join-Path $mine 'Subtext.exe') 'x' -Encoding ASCII
+    Check 'משתמש שכבר מותקן אצלו (כל גרסה): נשאר כמו שהוא' ($ex.Invoke($null, @([string]$mine)) -eq $mine) ''
+
+    # בלי הרשאות מנהל: יוצא עם שגיאה ולא נוגע בכלום. (הבדיקות רצות רגיל; מוגבה - מדלגים, כדי לא לכתוב ל-HKLM)
+    if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        $hklmBefore = Test-Path 'HKLM:\SOFTWARE\Microsoft\Active Setup\Installed Components\Subtext'
+        $ci = (AU 'Install').Invoke($null, @(,(Opt @('/S', '/desktop', '/allusers'))))
+        $cr = (AU 'Remove').Invoke($null, @())
+        Check 'בלי הרשאות מנהל: קוד 1 בהתקנה ובהסרה, ו-HKLM לא השתנה' ($ci -eq 1 -and $cr -eq 1 -and (Test-Path 'HKLM:\SOFTWARE\Microsoft\Active Setup\Installed Components\Subtext') -eq $hklmBefore) ("$ci / $cr")
+    } else { Check 'בלי הרשאות מנהל (דולג: הבדיקה רצה מוגבהת)' $false 'להריץ לא מוגבה' }
 }
 
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue

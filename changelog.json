@@ -2,6 +2,22 @@
   "_comment": "יומן שינויים קריא-למכונה. כל פריט מתויג major/feature/fix, וכך אפשר לנסח תקציר שמתקצר ככל שהקפיצה גדולה יותר. נקרא ע\"י Updater.Changelog דרך raw.githubusercontent.com. סדר יורד.",
   "versions": [
     {
+      "v": "0.9.0",
+      "date": "2026-12-07",
+      "items": [
+        {
+          "t": "major",
+          "s": "סיור מודרך מלא: 17 תחנות על כל מה שהתוכנה עושה - כתוביות בלי להקליד, תזמון, איות ותרגום, מראה, שמירה, חיתוך וטשטוש, שיתוף והמרה, והעוזר. בתחנות של התפריטים התפריט האמיתי נפתח ומראה בדיוק איפה כל פעולה",
+          "en": "A full guided tour: 17 stops covering everything Subtext does - subtitles without typing, timing, spelling and translation, style, saving, cut and blur, sharing and converting, and the assistant. Where a feature lives in a menu, the real menu opens and shows exactly where it is"
+        },
+        {
+          "t": "fix",
+          "s": "טקסט לכתוביות: סימן שאלה בסוף המשפט בתצוגה המקדימה הופיע בצד הלא נכון, כשהטקסט בשפה אחרת מזו של הממשק",
+          "en": "Text to subtitles: a question mark at the end of the preview line showed on the wrong side when the text was in a different language from the interface"
+        }
+      ]
+    },
+    {
       "v": "0.8.54",
       "date": "2026-12-07",
       "items": [

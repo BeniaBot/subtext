@@ -108,6 +108,8 @@
 
 בפעם הראשונה התוכנה מתארגנת כמה שניות (היא פורסת את מנוע העיבוד שבתוכה). מהפעם השנייה - מיד.
 
+🧭 ובפתיחה הראשונה מוצע סיור מודרך על קובץ דוגמה, שמראה הכול צעד אחר צעד. אפשר לדלג, ולחזור אליו מתי שרוצים מהעזרה.
+
 <div align="center">
 <img src="docs/screenshots/start.png" width="720" alt="מסך הפתיחה">
 </div>
@@ -178,7 +180,7 @@ Built for Hebrew (right‑to‑left done properly), with a complete English inte
 
 > 📌 Your original file is never modified.
 
-[**Download**](../../releases/latest) `Subtext.exe` and run it. Windows 10 or 11, 64‑bit.
+[**Download**](../../releases/latest) `Subtext.exe` and run it. Windows 10 or 11, 64‑bit. On first launch a guided tour shows everything on a sample file.
 
 ---
 

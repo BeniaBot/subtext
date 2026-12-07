@@ -2,6 +2,37 @@
   "_comment": "יומן שינויים קריא-למכונה. כל פריט מתויג major/feature/fix, וכך אפשר לנסח תקציר שמתקצר ככל שהקפיצה גדולה יותר. נקרא ע\"י Updater.Changelog דרך raw.githubusercontent.com. סדר יורד.",
   "versions": [
     {
+      "v": "0.8.53",
+      "date": "2026-12-07",
+      "items": [
+        {
+          "t": "major",
+          "s": "סיור מודרך: בפתיחה הראשונה התוכנה מציעה סיור קצר על קובץ דוגמה - פתיחה, נגן, כתוביות וציר הזמן. אפשר לדלג, לצאת ולחזור אליו מהעזרה או מההגדרות",
+          "en": "Guided tour: on first launch Subtext offers a short tour on a sample file - opening, the player, subtitles and the timeline. Skip it, leave it, and come back to it from Help or Settings"
+        },
+        {
+          "t": "feature",
+          "s": "מפתחות לגיבוי לגוגל ול-Groq: כשמפתח מגיע למכסה או נדחה, התוכנה עוברת לבא - גם באמצע עבודה",
+          "en": "Backup keys for Google and Groq: when a key runs out of quota or is refused, Subtext moves on to the next one - even in the middle of a job"
+        },
+        {
+          "t": "feature",
+          "s": "התקנה לכל המשתמשים במחשב (למנהלים): כל משתמש מקבל את Subtext בכניסה הראשונה שלו. הפרטים בהוראות ההתקנה",
+          "en": "Install for every user on the PC (for administrators): each user gets Subtext at their first sign-in. Details in the install guide"
+        },
+        {
+          "t": "fix",
+          "s": "טקסט לכתוביות: הטקסט המנחה בתוך התיבה לא נראה",
+          "en": "Text to subtitles: the hint inside the box did not show"
+        },
+        {
+          "t": "fix",
+          "s": "יצירת GIF: קובץ כתוביות זמני נשאר לפעמים בתיקייה הזמנית",
+          "en": "GIF maker: a temporary subtitle file was sometimes left in the temp folder"
+        }
+      ]
+    },
+    {
       "v": "0.8.52",
       "date": "2026-12-06",
       "items": [

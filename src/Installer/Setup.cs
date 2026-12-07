@@ -18,6 +18,8 @@ namespace SubtitleStudioSetup
         public bool DesktopSet;
         public bool RunAfter;
         public bool CleanSelf;
+        public bool AllUsers;               // ‏/allusers: נרשם ב-Active Setup לכל המשתמשים (AllUsers.cs). מנהל, ותמיד שקט
+        public bool ActiveSetup;            // ‏/activesetup: ווינדוס מריץ אותנו בכניסה של משתמש - מי שכבר מותקן אצלו, לא נוגעים
         public int WaitPid;
         public string Dir;
 
@@ -38,6 +40,8 @@ namespace SubtitleStudioSetup
                 if (low == "/nodesktop") { o.Desktop = false; o.DesktopSet = true; continue; }
                 if (low == "/run") { o.RunAfter = true; continue; }
                 if (low == "/cleanself") { o.CleanSelf = true; continue; }
+                if (low == "/allusers") { o.AllUsers = true; continue; }
+                if (low == "/activesetup") { o.ActiveSetup = true; continue; }
                 if (low.StartsWith("/waitpid="))
                 {
                     int pid;
@@ -48,6 +52,7 @@ namespace SubtitleStudioSetup
                 if (low.StartsWith("/d=")) { o.Dir = Clean(a.Substring(3)); continue; }
                 if (low.StartsWith("/dir=")) { o.Dir = Clean(a.Substring(5)); continue; }
             }
+            if (o.AllUsers) o.Silent = true;                    // אין לזה ממשק: רק שורת פקודה וקוד יציאה
             if (o.Silent && !o.DesktopSet) o.Desktop = false;   // עדכון שקט לא מוסיף קיצורים מיוזמתו
             return o;
         }
@@ -75,6 +80,7 @@ namespace SubtitleStudioSetup
 
             try
             {
+                if (o.AllUsers) return o.Uninstall ? AllUsers.Remove() : AllUsers.Install(o);
                 if (o.Uninstall) return RunUninstall(o);
                 if (o.Silent) return RunSilent(o);
 
@@ -93,6 +99,12 @@ namespace SubtitleStudioSetup
 
         private static int RunSilent(Options o)
         {
+            if (o.ActiveSetup)
+            {
+                string have = AllUsers.Existing();
+                if (have != null) { Log.W("active setup: already installed for this user in " + have + " - left as is"); return Codes.Ok; }
+            }
+
             Job job = new Job();
             job.Dir = string.IsNullOrEmpty(o.Dir) ? Prod.DefaultDir : o.Dir;
             job.Desktop = o.Desktop;

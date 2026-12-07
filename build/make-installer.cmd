@@ -76,7 +76,7 @@ echo Compiling setup (embedding the app - takes a few seconds)...
   /reference:System.Drawing.dll ^
   /reference:System.Windows.Forms.dll ^
   "%SRC%\Common.cs" "src\OpenWith.cs" "%SRC%\Skin.cs" "%SRC%\ShellLink.cs" ^
-  "%SRC%\UninstallUi.cs" "%SRC%\Setup.cs" "%SRC%\SetupForm.cs"
+  "%SRC%\UninstallUi.cs" "%SRC%\Setup.cs" "%SRC%\SetupForm.cs" "%SRC%\AllUsers.cs"
 if errorlevel 1 (
   echo.
   echo [ERROR] Setup build failed.
@@ -92,4 +92,5 @@ echo.
 echo Silent install:    Subtext-Setup.exe /S
 echo Silent to folder:  Subtext-Setup.exe /S /D="C:\path\Subtext"
 echo Uninstall:         Subtext-Setup.exe /uninstall   (or uninstall.exe in the app folder)
+echo Every user:        Subtext-Setup.exe /S /desktop /allusers   (elevated; Active Setup, see AllUsers.cs)
 endlocal

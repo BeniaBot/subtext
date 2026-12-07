@@ -940,11 +940,24 @@ namespace SubtitleStudio
             return k;
         }
 
-        /// <summary>איפה לחתוך: הקרוב לאמצע, עם עדיפות לסוף משפט, אחר כך פסיק, אחר כך
-        /// מילת חיבור, ובלית ברירה רווח. ‏-1 אם אין מקום סביר.</summary>
+        /// <summary>איפה לחתוך: **בסוף משפט, כשיש** (הקרוב לאמצע מביניהם); אחרת הקרוב לאמצע, עם עדיפות לפסיק, אחר כך
+        /// מילת חיבור, ובלית ברירה רווח. ‏-1 אם אין מקום סביר.
+        ///
+        /// ‏**סוף משפט קודם לכל** (7.12.2026, מהפורום: ״החלק השני דוחף עוד משפט של הדמות השנייה... אפשר לחלק את זה לפסקה נוספת עם
+        /// שורה אחת... זה יהיה יותר ברור״): עד כאן פסיק באמצע ניצח סוף משפט ברבע האחרון, והחצי השני קיבל את סוף המשפט הראשון
+        /// יחד עם המשפט הבא - לפעמים של דובר אחר. כתובית קצרה עם משפט שלם עדיפה. ‏``Mr.``/``Dr.`` אינם סוף משפט (`OpenAiStt.EndsSentence`).</summary>
         internal static int SplitPoint(string t)
         {
             int mid = t.Length / 2, best = -1;
+            int sentence = -1;
+            for (int i = 8; i <= t.Length - 8; i++)
+            {
+                if (t[i] != ' ') continue;
+                int ws = t.LastIndexOf(' ', i - 1) + 1;
+                if (!OpenAiStt.EndsSentence(t.Substring(ws, i - ws))) continue;
+                if (sentence < 0 || Math.Abs(i - mid) < Math.Abs(sentence - mid)) sentence = i;
+            }
+            if (sentence > 0) return sentence;
             double bestScore = double.MaxValue;
             for (int i = 1; i < t.Length - 1; i++)
             {

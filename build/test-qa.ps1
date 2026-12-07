@@ -402,6 +402,11 @@ Check 'והפסקה ממש במקום הצפוי - הפיצול נופל בתו�
 $dr = NewDoc @(,@(20400, 28500, $long))
 [void]$mSplit.Invoke($null, (Pack $dr.Cues (GapsFn @(,@(25700, 26240)))))
 Check 'פיצול בפסיק: ההפסקה הקרובה נלקחת גם כשההערכה רחוקה ממנה בחצי שנייה' ($dr.Cues.Count -eq 2 -and $dr.Cues[0].End -eq 25880 -and $dr.Cues[1].Start -eq 26120) ((@($dr.Cues) | ForEach-Object { '' + $_.Start + '-' + $_.End }) -join ' / ')
+# סוף משפט קודם לפסיק שבאמצע (7.12.2026, מהפורום: ״החלק השני דוחף עוד משפט של הדמות השנייה״) - המשפט הקצר שבסוף בכתובית משלו
+$ds = NewDoc @(,@(0, 8000, 'I told you a hundred times that we cannot go there, not today and not tomorrow either. Why would you say that'))
+[void]$mSplit.Invoke($null, (Pack $ds.Cues (GapsFn @(,@(0, 1)))))
+$dsT = @($ds.Cues) | ForEach-Object { $_.PlainText.Trim() }
+Check 'פיצול בסוף משפט, לא בפסיק שבאמצע: ״Why would you say that״ בכתובית משלו' ($dsT[-1] -eq 'Why would you say that' -and @($dsT | Where-Object { $_ -match 'either\.' -and $_ -match 'Why' }).Count -eq 0) ($dsT -join ' / ')
 # ״Our capacity is limited, so,״ - מילת פתיחה אחרי פסיק, לא אחרי נקודה
 $dc = NewDoc @(@(81410, 84200, 'Our capacity is limited, so,'), @(84400, 86600, 'who''s paying in advance?'))
 [void]$mTidy3.Invoke($null, (Pack $dc $true $false))

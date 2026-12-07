@@ -34,8 +34,8 @@ try {
 $expect = [ordered]@{
     'logic' = 226; 'autotime' = 36; 'scenecuts' = 47; 'list' = 12; 'roundtrip' = 15
     'update-notes' = 31; 'ui' = 65; 'layout' = 131; 'project' = 134; 'screens' = 47
-    'fuzz' = 11; 'long' = 15; 'stt' = 158; 'errors' = 41; 'buttons' = 14
-    'source' = 9; 'audio' = 30; 'qa' = 106; 'spell' = 76; 'release' = 67; 'settings' = 19; 'subs' = 81; 'cut' = 57; 'import' = 38; 'assistant' = 104; 'chatflow' = 52; 'local' = 166; 'gif' = 64; 'convert' = 61
+    'fuzz' = 11; 'long' = 15; 'stt' = 159; 'errors' = 41; 'buttons' = 14
+    'source' = 9; 'audio' = 30; 'qa' = 107; 'spell' = 76; 'release' = 67; 'settings' = 19; 'subs' = 81; 'cut' = 57; 'import' = 38; 'assistant' = 104; 'chatflow' = 52; 'local' = 166; 'gif' = 64; 'convert' = 61
     # name@en = the same package with -Lang en: the whole layout is mirrored there
     'buttons@en' = 14; 'layout@en' = 131; 'screens@en' = 47; 'tour' = 75; 'tour@en' = 75
 }

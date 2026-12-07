@@ -21,6 +21,9 @@ namespace SubtitleStudio
         /// <summary>מילים שהמודל סימן בתמלול שהוא לא בטוח בהן, מופרדות ב-|. ריק = אין. יורד
         /// כשעורכים את הטקסט: מי שעורך את השורה - הקשיב לה.</summary>
         public string Doubt = "";
+        /// <summary>**מין הדובר לפי הקול** (0.9, מהפורום: ״מתבלבל בין זכר לנקבה״): ״m״ / ״f״ מהתמלול של גוגל, ובדו-שיח ״m|f״ - שורה לכל
+        /// דובר; ריק = לא ידוע. התרגום מקבל אותו כרמז לכל פריט (`Ai.Translate`) - הטקסט לבדו לא אומר אם ״you״ הוא ״אתה״ או ״את״.</summary>
+        public string Gender = "";
 
         public long Duration { get { return End - Start; } }
 
@@ -30,7 +33,7 @@ namespace SubtitleStudio
         public Cue Clone()
         {
             Cue c = new Cue(Start, End, Text);
-            c.Style = Style; c.Actor = Actor; c.Selected = Selected; c.Untimed = Untimed; c.Doubt = Doubt;
+            c.Style = Style; c.Actor = Actor; c.Selected = Selected; c.Untimed = Untimed; c.Doubt = Doubt; c.Gender = Gender;
             return c;
         }
 

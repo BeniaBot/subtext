@@ -253,6 +253,7 @@ namespace SubtitleStudio
                 if (b <= a) continue;
                 Cue made = MakeCue(a, b, ln.Text);
                 made.Actor = Speaker(index, ln.Speaker);
+                made.Gender = ln.Gender;
                 all.Add(made);
                 kept++;
             }
@@ -271,6 +272,7 @@ namespace SubtitleStudio
                 double len = Ai.ReadingSec(ln.Text) * scale;
                 Cue c = MakeCue((long)Math.Round(t * 1000), (long)Math.Round((t + len) * 1000), ln.Text);
                 c.Actor = Speaker(index, ln.Speaker);
+                c.Gender = ln.Gender;
                 c.Untimed = true;
                 all.Add(c);
                 kept++;

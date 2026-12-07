@@ -414,6 +414,7 @@ Check 'מילת פתיחה אחרי פסיק (״limited, so,״) - גם עובר�
 # שני דוברים (0.8.4): לא מתאחדים כמשפט אחד; כתובית קצרה של דובר אחד ליד של אחר - דו-שיח עם מקפים
 $dsp = NewDoc @(@(64400, 65000, 'אדוני הנשיא.'), @(65100, 68500, 'אויבינו מעבר לים מתקדמים.'))
 $dsp.Cues[0].Actor = '1'; $dsp.Cues[1].Actor = '2'
+$dsp.Cues[0].Gender = 'm'; $dsp.Cues[1].Gender = 'f'
 [void]$mLeft.Invoke($null, (Pack $dsp.Cues))
 Check 'שני דוברים בכתובית אחת: שורה לכל אחד, עם מקף' ($dsp.Cues.Count -eq 1 -and ($dsp.Cues[0].Text -replace "`r?`n", '|') -eq '- אדוני הנשיא.|- אויבינו מעבר לים מתקדמים.') ((@($dsp.Cues) | ForEach-Object { $_.Text -replace "`r?`n", '|' }) -join ' / ')
 # המודל ממספר דוברים מחדש בכל קטע של דקה (0.8.5): ״1״ בקטע 3 ו״2״ בקטע 4 יכולים להיות אותו אדם
@@ -449,6 +450,7 @@ $ux = @(Find $du | Where-Object { [string]$_.Kind -eq 'Unsure' })[0]
 Check 'וההסבר נוקב במילה' ([string]$qaT.GetMethod('Explain', [Reflection.BindingFlags]'Public,Static').Invoke($null, (Pack $ux)) -match 'Anthropic') ''
 $dm = NewDoc @(@(68900, 69480, 'I have heard.'), @(69720, 70480, 'Bigly.'))
 $dm.Cues[1].Doubt = 'Bigly'
+$dm.Cues[1].Gender = 'f'
 [void]$mLeft.Invoke($null, (Pack $dm.Cues))
 Check 'שתי כתוביות שמתאחדות - הסימון נשמר' ($dm.Cues.Count -eq 1 -and $dm.Cues[0].Doubt -eq 'Bigly') ($dm.Cues[0].Doubt)
 $ds = NewDoc @(,@(20440, 28320, $long))
@@ -459,12 +461,16 @@ Check 'כתובית שמתפצלת - הסימון עובר לחלק שבו המ�
 $mInto = $qaT.GetMethod('MergeInto', [Reflection.BindingFlags]'NonPublic,Static')
 $dj = NewDoc @(@(1000, 2000, 'Only house'), @(2100, 3500, 'Anthropic!'))
 $dj.Cues[1].Doubt = 'Anthropic'
+$dj.Cues[0].Gender = 'm'; $dj.Cues[1].Gender = 'f'
 [void]$mInto.Invoke($null, (Pack $dj.Cues))
 Check 'איחוד ביד: כל הטקסט, עד הסוף של האחרונה, והסימון שלה' ($dj.Cues[0].Text -eq 'Only house Anthropic!' -and $dj.Cues[0].End -eq 3500 -and $dj.Cues[0].Doubt -eq 'Anthropic') ($dj.Cues[0].Text + ' | ' + $dj.Cues[0].Doubt)
 $dk = NewDoc @(@(1000, 2000, 'אדוני הנשיא,'), @(2100, 3500, 'האויבים שלנו מתקדמים.'))
 $dk.Cues[0].Actor = '1'; $dk.Cues[1].Actor = '2'
+$dk.Cues[0].Gender = 'f'; $dk.Cues[1].Gender = 'm'
 [void]$mInto.Invoke($null, (Pack $dk.Cues))
 Check 'איחוד ביד של שני דוברים: שורה לכל אחד, עם מקף' (($dk.Cues[0].Text -replace "`r?`n", '|') -eq '- אדוני הנשיא,|- האויבים שלנו מתקדמים.' -and $dk.Cues[0].Actor -eq '1|2') (($dk.Cues[0].Text -replace "`r?`n", '|') + ' actor=' + $dk.Cues[0].Actor)
+# מין הדובר (0.9, לתרגום): דו-שיח - מין לכל שורה בסדר שלהן; אותו דובר - המין הידוע; שני מינים בשורה אחת - לא ידוע
+Check 'מין הדובר באיחוד: דו-שיח ← ״m|f״ (סידור וביד, לפי סדר השורות), דובר אחד ← הידוע, סותרים ← ריק' ($dsp.Cues[0].Gender -eq 'm|f' -and $dk.Cues[0].Gender -eq 'f|m' -and $dm.Cues[0].Gender -eq 'f' -and $dj.Cues[0].Gender -eq '') ($dsp.Cues[0].Gender + ' / ' + $dk.Cues[0].Gender + ' / ' + $dm.Cues[0].Gender + ' / [' + $dj.Cues[0].Gender + ']')
 Check 'סידור שני לא משנה כלום (יציב)' ($again.Merged -eq 0 -and $again.Split -eq 0 -and $again.Rewrapped -eq 0) ("merged=" + $again.Merged + " split=" + $again.Split)
 Write-Host ''
 Write-Host ('{0} passed, {1} failed' -f $pass, $fail)

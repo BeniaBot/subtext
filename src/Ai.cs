@@ -1685,6 +1685,8 @@ namespace SubtitleStudio
             public string Text = "";
             /// <summary>מספר הדובר שהמודל זיהה (״1״, ״2״...), או ריק.</summary>
             public string Speaker = "";
+            /// <summary>מין הדובר לפי הקול - ״m״ / ״f״, ריק = לא ידוע (0.9; ``Cue.Gender``).</summary>
+            public string Gender = "";
             /// <summary>לשורה יש זמן שהצלחנו לקרוא. בלי זמן היא **לא נזרקת**: היא נשמרת
             /// כ״זמן משוער״ (≈), בדיוק כמו אחרי יבוא טקסט.</summary>
             public bool HasTime { get { return !double.IsNaN(Start); } }
@@ -1718,6 +1720,8 @@ namespace SubtitleStudio
                 // עד 0.8.4: ״Mr. President. Our enemies...״ של שני אנשים יצא משפט אחד עם פסיק
                 "כל שורה של דובר אחד בלבד: כשאדם אחר מתחיל לדבר - שורה חדשה, גם אם זה נשמע כהמשך משפט. " +
                 "ציין בשדה sp את מספר הדובר (1, 2, 3...) - אותו אדם, אותו מספר לאורך כל הקטע.\n" +
+                // 0.9 (מהפורום: ״מתבלבל בין זכר לנקבה״) - התרגום רואה רק טקסט; את הקול שומעים רק כאן
+                "ובשדה g - מין הדובר לפי הקול: \"m\" לגבר, \"f\" לאישה, \"\" כשלא ברור.\n" +
                 "משפט קצר שנאמר לבד, אחרי הפסקה - גם מילה אחת - הוא משפט נפרד עם פיסוק משלו; אל תצמיד " +
                 "אותו למשפט שלפניו.\n" +
                 // עד 0.8.3: ״חלק לשורות קצרות״ בלי מספר. המודל החזיר משפט של 8 שניות, והתוכנה
@@ -1726,7 +1730,7 @@ namespace SubtitleStudio
                 "עם הזמנים שלה; משפט ארוך - חלק בהפסקה טבעית של הדובר.\n" +
                 "אל תסיים שורה במילה שפותחת את המשפט הבא (למשל So, But, אז, אבל) - היא שייכת לשורה הבאה.\n" +
                 (string.IsNullOrEmpty(context) ? "" : "רקע על התוכן: " + context + "\n") +
-                "החזר אך ורק מערך JSON: [{\"s\":0.00,\"e\":2.50,\"sp\":1,\"t\":\"...\"}]\n" +
+                "החזר אך ורק מערך JSON: [{\"s\":0.00,\"e\":2.50,\"sp\":1,\"g\":\"m\",\"t\":\"...\"}]\n" +
                 "‏s ו-e הם **מספרים** בשניות מתחילת קובץ השמע הזה (למשל 65.5), לא 1:05.\n" +
                 "כל שורה פעם אחת: אל תחזור על אותה שורה ברצף אלא אם היא באמת נשמעת שוב.\n" +
                 "אם אין דיבור כלל - החזר [].";
@@ -1876,6 +1880,9 @@ namespace SubtitleStudio
                     object sp;
                     if ((d.TryGetValue("sp", out sp) || d.TryGetValue("speaker", out sp)) && sp != null)
                         ln.Speaker = Convert.ToString(sp, CultureInfo.InvariantCulture).Trim();
+                    object g;
+                    if ((d.TryGetValue("g", out g) || d.TryGetValue("gender", out g)) && g != null)
+                        ln.Gender = GenderOf(Convert.ToString(g, CultureInfo.InvariantCulture));
                     if (ln.HasTime && (double.IsNaN(ln.End) || ln.End <= ln.Start))
                         ln.End = ln.Start + ReadingSec(ln.Text);
                     outp.Add(ln);
@@ -2371,18 +2378,26 @@ namespace SubtitleStudio
 
         public static List<string> Translate(List<string> lines, string targetLang, string context, List<string[]> previous, out string error)
         {
+            return Translate(lines, null, targetLang, context, previous, out error);
+        }
+
+        /// <summary>עם <paramref name="genders"/> - מין הדובר של כל שורה (``Cue.Gender``, באותו סדר; null = אין). נשלח כרמז לכל פריט.</summary>
+        public static List<string> Translate(List<string> lines, List<string> genders, string targetLang, string context, List<string[]> previous, out string error)
+        {
             error = null;
             LastMissing = 0;
             List<string> outp = new List<string>();
             if (lines == null || lines.Count == 0) return outp;
-            string[] byIndex = TranslateOnce(lines, targetLang, context, previous, out error);
+            if (genders != null && (genders.Count != lines.Count || !genders.Exists(delegate (string g) { return !string.IsNullOrEmpty(g); }))) genders = null;
+            List<string> gs = genders;
+            string[] byIndex = TranslateOnce(lines, gs, targetLang, context, previous, null, out error);
             // **תשובה שלא נקראה גם בדגם השני - כל חצי לבד** (0.8.18): תשובה קצרה נשברת פחות, ובחצי השני לפחות יש סיכוי
             if (byIndex == null && error == FormatError && lines.Count >= 6 && !StopToken.Here)
             {
                 int half = lines.Count / 2;
                 string e1, e2;
-                string[] p1 = TranslateOnce(lines.GetRange(0, half), targetLang, context, previous, out e1);
-                string[] p2 = StopToken.Here ? null : TranslateOnce(lines.GetRange(half, lines.Count - half), targetLang, context, previous, out e2);
+                string[] p1 = TranslateOnce(lines.GetRange(0, half), Part(gs, 0, half), targetLang, context, previous, null, out e1);
+                string[] p2 = StopToken.Here ? null : TranslateOnce(lines.GetRange(half, lines.Count - half), Part(gs, half, lines.Count - half), targetLang, context, previous, null, out e2);
                 if (p1 != null || p2 != null)
                 {
                     byIndex = new string[lines.Count];
@@ -2400,7 +2415,7 @@ namespace SubtitleStudio
                 Log("תרגום: המנה חזרה כמו המקור (" + LastModelUsed + ") - שוב, בדגם אחר");
                 string e3;
                 // בלי ההמשכיות ובלי המילון: נמדד 14.10 - אותה מנה, בלעדיהם, תורגמה בכל שלושת הדגמים הקלים; איתם - ״הד״ פעמיים ברצף
-                string[] again = TranslateOnce(lines, targetLang, null, null, LastModelUsed, out e3);
+                string[] again = TranslateOnce(lines, gs, targetLang, null, null, LastModelUsed, out e3);
                 if (again != null && !Echoes(lines, again)) byIndex = again;
             }
             for (int i = 0; i < byIndex.Length; i++)
@@ -2417,7 +2432,7 @@ namespace SubtitleStudio
                 List<string> again = new List<string>();
                 foreach (int k in miss) again.Add(lines[k]);
                 string e2;
-                string[] got = TranslateOnce(again, targetLang, context, previous, out e2);
+                string[] got = TranslateOnce(again, Pick(gs, miss), targetLang, context, previous, null, out e2);
                 if (got != null)
                     for (int j = 0; j < miss.Count; j++) if (got[j] != null) byIndex[miss[j]] = got[j];
             }
@@ -2433,7 +2448,7 @@ namespace SubtitleStudio
                 List<string> again = new List<string>();
                 foreach (int k in idx) again.Add(lines[k]);
                 string e4;
-                string[] got = TranslateOnce(again, targetLang, context, previous, LastModelUsed, out e4);
+                string[] got = TranslateOnce(again, Pick(gs, idx), targetLang, context, previous, LastModelUsed, out e4);
                 int fixedN = 0;
                 if (got != null)
                     for (int j = 0; j < idx.Count; j++)
@@ -2479,20 +2494,39 @@ namespace SubtitleStudio
         /// <summary>בחוט הזה: תבנית לתשובת JSON (‏responseSchema). רק לבקשה שיודעת את הצורה - התרגום.</summary>
         [ThreadStatic] private static object JsonSchema;
 
-        /// <summary>בקשה אחת: התרגום לפי מספר הפריט, ו-null בפריט שלא חזר. ‏null כולו - כישלון.</summary>
-        private static string[] TranslateOnce(List<string> lines, string targetLang, string context, List<string[]> previous, out string error)
+        /// <summary>מין הדובר מתשובת התמלול - ״m״ / ״f״, וכל השאר ריק.</summary>
+        internal static string GenderOf(string g)
         {
-            return TranslateOnce(lines, targetLang, context, previous, null, out error);
+            string s = (g ?? "").Trim().ToLowerInvariant();
+            if (s == "m" || s == "male" || s == "man" || s == "ז" || s == "זכר" || s == "גבר") return "m";
+            if (s == "f" || s == "female" || s == "woman" || s == "נ" || s == "נקבה" || s == "אישה") return "f";
+            return "";
         }
 
-        /// <summary><paramref name="startAfter"/> - להתחיל מהדגם שאחריו (ניסיון חוזר אחרי ״הד״).</summary>
-        private static string[] TranslateOnce(List<string> lines, string targetLang, string context, List<string[]> previous, string startAfter, out string error)
+        private static List<string> Part(List<string> g, int from, int n) { return g == null ? null : g.GetRange(from, n); }
+
+        private static List<string> Pick(List<string> g, List<int> idx)
+        {
+            if (g == null) return null;
+            List<string> r = new List<string>();
+            foreach (int k in idx) r.Add(g[k]);
+            return r;
+        }
+
+        /// <summary>בקשה אחת: התרגום לפי מספר הפריט, ו-null בפריט שלא חזר. ‏null כולו - כישלון. <paramref name="genders"/> - מין הדובר
+        /// לכל פריט (``g`` בפריט), או null. <paramref name="startAfter"/> - להתחיל מהדגם שאחריו (ניסיון חוזר אחרי ״הד״).</summary>
+        private static string[] TranslateOnce(List<string> lines, List<string> genders, string targetLang, string context, List<string[]> previous, string startAfter, out string error)
         {
             error = null;
 
             List<object> items = new List<object>();
+            bool anyG = false;
             for (int i = 0; i < lines.Count; i++)
-                items.Add(new Dictionary<string, object> { { "i", i }, { "t", lines[i] } });
+            {
+                Dictionary<string, object> it = new Dictionary<string, object> { { "i", i }, { "t", lines[i] } };
+                if (genders != null && !string.IsNullOrEmpty(genders[i])) { it["g"] = genders[i]; anyG = true; }
+                items.Add(it);
+            }
 
             string payload = Ser().Serialize(items);
             string sys =
@@ -2514,6 +2548,10 @@ namespace SubtitleStudio
                 // 7.12.2026 (מהפורום): ״כשיש שתי משמעויות... הוא דוחף שני משפטים״ - שתי חלופות ברצף
                 "לכל פריט - תרגום אחד בלבד. משפט שאפשר להבין בשתי דרכים - בחר את הפירוש הסביר לפי ההקשר, ואל תכתוב " +
                 "שתי חלופות (לא ״א / ב״ ולא ״(או: ...)״).\n" +
+                // 0.9 (מהפורום: ״מתבלבל בין זכר לנקבה״) - הטקסט לבדו לא אומר אם you הוא ״אתה״ או ״את״
+                (anyG ? "בחלק מהפריטים יש g - מין הדובר, כפי שנשמע בהקלטה: \"m\" גבר, \"f\" אישה; \"m|f\" - השורה הראשונה של גבר והשנייה " +
+                        "של אישה. הטה לפיו את מה שהדובר אומר על עצמו (״אני עייף״ / ״אני עייפה״); בשיחה בין שניים - את הפנייה אל השני " +
+                        "(״אתה״ / ״את״) לפי המין של הדובר שעונה לו. פריט בלי g - לפי ההקשר.\n" : "") +
                 "אל תשמיט אף שם פרטי, גם אם הוא נראה שגוי - ואל תחליף אותו בשם אחר, גם לא בשם שמופיע " +
                 "בפריטים אחרים: שם שאתה לא מכיר נשאר כפי שהוא (או בתעתיק שלו). שורה שמתחילה במקף (שני " +
                 "דוברים) - שמור על המקף בתחילת אותה שורה. שמות של אנשים - בתעתיק המקובל בשפת היעד; " +

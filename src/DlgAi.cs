@@ -669,12 +669,12 @@ namespace SubtitleStudio
                 for (int i = 0; i < _cues.Count && !_cancel; i += BatchSize)
                 {
                     int n = Math.Min(BatchSize, _cues.Count - i);
-                    List<string> batch = new List<string>();
-                    for (int j = 0; j < n; j++) batch.Add(_cues[i + j].Text);
+                    List<string> batch = new List<string>(), genders = new List<string>();
+                    for (int j = 0; j < n; j++) { batch.Add(_cues[i + j].Text); genders.Add(_cues[i + j].Gender ?? ""); }
 
                     string err = null;
                     List<string> res = null;
-                    try { res = Ai.Translate(batch, _lang, ctx, prev, out err); }
+                    try { res = Ai.Translate(batch, genders, _lang, ctx, prev, out err); }
                     catch (Exception ex) { err = ex.Message; Ai.Log("חריגה בתרגום: " + ex); }
                     if (res == null)
                     {

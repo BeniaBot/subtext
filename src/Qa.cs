@@ -656,6 +656,7 @@ namespace SubtitleStudio
                     a.Text = joined;
                     a.End = b.End;
                     a.Doubt = JoinDoubt(a.Doubt, b.Doubt);
+                    a.Gender = JoinGender(a.Gender, b.Gender, two);
                     if (two) a.Actor = a.Actor + "|" + b.Actor;
                     cues.Remove(b);
                     n++;
@@ -686,8 +687,20 @@ namespace SubtitleStudio
                 foreach (string a in (c.Actor ?? "").Split('|'))
                     if (a.Length > 0 && !actors.Contains(a)) actors.Add(a);
             }
+            // דו-שיח - ״m|f״; אחרת המין המשותף לכולן, ושני מינים - לא ידוע (בלי ״לשכוח״ את אי-ההסכמה בכתובית הבאה)
+            string gender = "";
+            if (dialogue != null) gender = JoinGender(sorted[0].Gender, sorted[1].Gender, true);
+            else
+                foreach (Cue c in sorted)
+                {
+                    string g = c.Gender ?? "";
+                    if (g.Length == 0) continue;
+                    if (gender.Length == 0) gender = g;
+                    else if (gender != g) { gender = ""; break; }
+                }
             first.Text = dialogue ?? Formats.WrapText(string.Join(" ", parts.ToArray()), MaxLineChars);
             first.Doubt = doubt;
+            first.Gender = gender ?? "";
             first.Actor = string.Join("|", actors.ToArray());
         }
 
@@ -716,6 +729,17 @@ namespace SubtitleStudio
         {
             foreach (string l in Lines(c.Text)) if (l.StartsWith("-") || l.StartsWith("–")) return true;
             return false;
+        }
+
+        /// <summary>מין הדובר של שתי כתוביות שמתאחדות (``Cue.Gender``): **דו-שיח** - ״m|f״, שורה לכל דובר (רק כששניהם ידועים);
+        /// אחרת - אותו מין, או הידוע מביניהם; שני מינים שונים בשורה אחת - לא ידוע.</summary>
+        internal static string JoinGender(string a, string b, bool dialogue)
+        {
+            a = a ?? ""; b = b ?? "";
+            if (dialogue) return a.Length > 0 && b.Length > 0 && a.IndexOf('|') < 0 && b.IndexOf('|') < 0 ? a + "|" + b : "";
+            if (a.Length == 0) return b;
+            if (b.Length == 0 || a == b) return a;
+            return "";
         }
 
         /// <summary>שני דוברים בכתובית אחת - שורה לכל אחד, ובתחילתה מקף (הצורה המקובלת). עד 0.8.4
@@ -762,6 +786,7 @@ namespace SubtitleStudio
                     c.Text = head + "\n" + rest;
                     c.End = nx.End;
                     c.Doubt = JoinDoubt(c.Doubt, nx.Doubt);
+                    c.Gender = JoinGender(c.Gender, nx.Gender, false);
                     cues.RemoveAt(i + 1);
                 }
                 else
@@ -848,6 +873,7 @@ namespace SubtitleStudio
                 nx.Text = joined;
                 nx.Start = c.Start;
                 nx.Doubt = JoinDoubt(c.Doubt, nx.Doubt);
+                nx.Gender = JoinGender(c.Gender, nx.Gender, false);
                 cues.RemoveAt(i);
                 i--;
                 n++;

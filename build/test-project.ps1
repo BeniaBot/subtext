@@ -62,6 +62,7 @@ $d.Cues[1].Untimed = $true
 $d.Cues[0].Doubt = 'Anthropic|Grokbot'
 $d.Cues[2].Style = 'Main'
 $d.Cues[3].Actor = 'רב #1 ו-50%'
+$d.Cues[3].Gender = 'f'; $d.Cues[4].Gender = 'm|f'
 $d.MediaPath = 'D:\שיעורים\שיעור #3 (100%)\סרט.mp4'
 $d.MediaRelative = '..\שיעור #3 (100%)\סרט.mp4'
 $d.MediaSize = 123456789012
@@ -101,6 +102,7 @@ Check 'זמנים' ($e.Cues[3].Start -eq 7000 -and $e.Cues[3].End -eq 8500) ''
 Check 'שורה בלי תזמון נשארת בלי תזמון' ($e.Cues[1].Untimed -and -not $e.Cues[0].Untimed) ''
 Check 'מילים שהמודל לא היה בטוח בהן נשמרות בפרויקט (0.8.3)' (($e.Cues[0].Doubt -eq 'Anthropic|Grokbot') -and ($e.Cues[1].Doubt -eq '')) ($e.Cues[0].Doubt)
 Check 'סגנון ודובר של כתובית' ($e.Cues[2].Style -eq 'Main' -and $e.Cues[3].Actor -eq 'רב #1 ו-50%') ''
+Check 'מין הדובר נשמר בפרויקט (0.9: f, דו-שיח m|f, ובלי - ריק)' ($e.Cues[3].Gender -eq 'f' -and $e.Cues[4].Gender -eq 'm|f' -and $e.Cues[0].Gender -eq '') ($e.Cues[3].Gender + ' / ' + $e.Cues[4].Gender)
 Check 'הסרט: נתיב, יחסי, גודל, תאריך' ($e.MediaPath -eq $d.MediaPath -and $e.MediaRelative -eq $d.MediaRelative -and $e.MediaSize -eq 123456789012 -and $e.MediaModified -eq 638617000000000000) ''
 Check 'קובץ הכתוביות' ($e.SubtitlesPath -eq $d.SubtitlesPath -and $e.SubtitlesRelative -eq 'כתוביות.srt') ''
 Check 'מיקום, טווח, זום, קצב' ($e.Position -eq 754321 -and $e.InPoint -eq 1000 -and $e.OutPoint -eq 99000 -and $e.Zoomed -and [Math]::Abs($e.PxPerSec - 123.456) -lt 1e-9 -and $e.ViewStart -eq 5000 -and [Math]::Abs($e.Fps - 29.97) -lt 1e-9) ''

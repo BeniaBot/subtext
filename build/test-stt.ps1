@@ -511,6 +511,25 @@ $aiT.GetField('EndpointRoot', $SF).SetValue($null, "http://127.0.0.1:$($s.Port)/
 $r6 = TrRun @('one', 'two', 'three')
 StopServer $s
 Check 'ופריט בודד שחזר כמו המקור - נשלח שוב לבד' (($r6.Res -join ',') -eq 'אחת,שתיים,שלוש') ("res=" + ($r6.Res -join ','))
+# זכר/נקבה (0.9, מהפורום: ״מתבלבל בין זכר לנקבה״): התמלול מחזיר מין לכל שורה (``g``), והתרגום שולח אותו לכל פריט עם ההוראה; בלי מין - בלי שניהם
+$ptl = $aiT.GetMethod('ParseTrLines', $SF)
+$pa = New-Object object[] 2; $pa[0] = '[{"s":0,"e":1,"sp":1,"g":"m","t":"Are you coming?"},{"s":1,"e":2,"sp":2,"g":"female","t":"Yes."},{"s":2,"e":3,"sp":3,"g":"?","t":"Hm."}]'
+$pl = $ptl.Invoke($null, $pa)
+$trG = $aiT.GetMethods($SF) | Where-Object { $_.Name -eq 'Translate' -and $_.GetParameters().Count -eq 6 }
+$s = StartServer @((Resp 200 (GemText '[{"i":0,"t":"את באה?"},{"i":1,"t":"כן, אני באה."}]') $null))
+$aiT.GetField('EndpointRoot', $SF).SetValue($null, "http://127.0.0.1:$($s.Port)/v1beta/models/")
+$lt = [Collections.Generic.List[string]]::new(); $lt.Add('Are you coming?'); $lt.Add('Yes, I am coming.')
+$lg = [Collections.Generic.List[string]]::new(); $lg.Add('m'); $lg.Add('f')
+$ga = New-Object object[] 6; $ga[0] = $lt; $ga[1] = $lg; $ga[2] = 'עברית'; $ga[3] = ''; $ga[4] = $null; $ga[5] = $null
+$rG = $trG.Invoke($null, $ga)
+StopServer $s
+$reqG = [IO.File]::ReadAllText((Get-ChildItem $s.Dir -Filter 'req-*.bin' | Select-Object -First 1).FullName, [Text.Encoding]::UTF8)
+$s = StartServer @((Resp 200 (GemText '[{"i":0,"t":"אחת"},{"i":1,"t":"שתיים"}]') $null))
+$aiT.GetField('EndpointRoot', $SF).SetValue($null, "http://127.0.0.1:$($s.Port)/v1beta/models/")
+[void](TrRun @('one', 'two'))
+StopServer $s
+$reqN = [IO.File]::ReadAllText((Get-ChildItem $s.Dir -Filter 'req-*.bin' | Select-Object -First 1).FullName, [Text.Encoding]::UTF8)
+Check 'זכר/נקבה: ״g״ מהתמלול נקרא (m, female ← f, ״?״ ← ריק), נשלח לכל פריט בתרגום עם ההוראה; בלי מין - בלי ״g״ ובלי ההוראה' ($pl.Count -eq 3 -and $pl[0].Gender -eq 'm' -and $pl[1].Gender -eq 'f' -and $pl[2].Gender -eq '' -and ($rG -join ',') -eq 'את באה?,כן, אני באה.' -and $reqG.Contains('\"g\":\"m\"') -and $reqG.Contains('\"g\":\"f\"') -and $reqG.Contains('m|f') -and -not $reqN.Contains('\"g\":') -and -not $reqN.Contains('m|f')) ('' + $pl.Count + ' ' + (@($pl) | ForEach-Object { '[' + $_.Gender + ']' }) + ' / ' + ($rG -join ','))
 # דגם שדחה בקשה תקינה (״invalid argument״, נמדד 14.10 ב-gemini-3.5-flash-lite) - הדגם הבא, ולא ״בדקו את המפתח״
 $inv = '{"error":{"code":400,"message":"Request contains an invalid argument.","status":"INVALID_ARGUMENT"}}'
 $s = StartServer @((Resp 400 $inv $null), (Resp 400 $inv $null), (Resp 200 (GemText '[{"i":0,"t":"אחת"}]') $null))

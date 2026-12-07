@@ -179,6 +179,7 @@ namespace SubtitleStudio
                 if (!string.IsNullOrEmpty(q.Doubt)) sb.Append(", \"doubt\": ").Append(Str(q.Doubt));
                 if (!string.IsNullOrEmpty(q.Style)) sb.Append(", \"style\": ").Append(Str(q.Style));
                 if (!string.IsNullOrEmpty(q.Actor)) sb.Append(", \"actor\": ").Append(Str(q.Actor));
+                if (!string.IsNullOrEmpty(q.Gender)) sb.Append(", \"gender\": ").Append(Str(q.Gender));
                 sb.Append(" }");
             }
             sb.Append(d.Cues.Count > 0 ? "\n  ]\n" : "]\n");
@@ -403,6 +404,7 @@ namespace SubtitleStudio
                 q.Doubt = S(c, "doubt") ?? "";
                     q.Style = S(c, "style") ?? "";
                     q.Actor = S(c, "actor") ?? "";
+                    q.Gender = S(c, "gender") ?? "";
                     d.Cues.Add(q);
                 }
             return d;

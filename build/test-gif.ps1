@@ -294,7 +294,9 @@ Check 'חיתוך: מצב מסגרת בתצוגה, ו״שמירה״ כבויה �
 [void](Call $dE 'EndCrop' @($true))
 Check '...״סיום״: הגיף נחתך לריבוע, והגדלים במידות החדשות' (-not $vw.Cropping -and -not (F $dE '_edit').Crop.IsEmpty -and (F $dE '_sizes')[0].Sub -match '320 × 320') (F $dE '_sizes')[0].Sub
 [void](Call $dE 'SetSubs' @($false))
-Check 'כתוביות כבויות שוב: ה-ASS הזמני נמחק' (-not (Test-Path (Join-Path $assDir $assFile)) -and $null -eq (F $dE '_edit').SubsFile) ''
+# ffmpeg של הגיף הקודם יכול להחזיק את הקובץ רגע - המחיקה מנסה שוב ברקע (Ff.DeleteSoon); עד 7.12 הקובץ פשוט נשאר
+$assGone = Pump { -not (Test-Path (Join-Path $assDir $assFile)) } 10000
+Check 'כתוביות כבויות שוב: ה-ASS הזמני נמחק' ($assGone -and $null -eq (F $dE '_edit').SubsFile) ''
 $dE.Close(); $dE.Dispose()
 # קטע של דקה, חצי מהירות ובומרנג = ארבע דקות: חסום; וחוזר כשמבטלים
 $dL = [Activator]::CreateInstance($gt, $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($null, $mil, [long]1000, [long]61000), $null)

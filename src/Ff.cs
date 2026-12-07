@@ -716,6 +716,28 @@ namespace SubtitleStudio
             return d;
         }
 
+        /// <summary>מוחק קובץ זמני; אם הוא עוד פתוח (ffmpeg של עבודה קודמת עוד רץ עליו) - מנסה שוב ברקע, עד 30 שניות.
+        /// עד 7.12.2026 ה-ASS של חלון הגיף נשאר ב-%TEMP%\SubStudio כשהמחיקה נכשלה בשקט (test-gif נפלה על זה לפעמים).
+        /// מה שגם אחרי זה נשאר - ‏<see cref="CleanTemp"/> אחרי 6 שעות.</summary>
+        public static void DeleteSoon(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+            try { File.Delete(path); if (!File.Exists(path)) return; }
+            catch { }
+            Thread t = new Thread(delegate ()
+            {
+                for (int i = 0; i < 120; i++)
+                {
+                    Thread.Sleep(250);
+                    try { File.Delete(path); }
+                    catch { continue; }
+                    if (!File.Exists(path)) return;
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
         public static void CleanTemp()
         {
             try

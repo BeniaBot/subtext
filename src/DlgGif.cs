@@ -634,7 +634,8 @@ namespace SubtitleStudio
         private void DeleteSubs()
         {
             if (_edit.SubsFile == null || _edit.SubsDir == null) return;
-            try { File.Delete(Path.Combine(_edit.SubsDir, _edit.SubsFile)); } catch { }
+            // ffmpeg של הגיף הקודם עוד יכול להחזיק אותו - מחיקה עם ניסיון חוזר ברקע
+            Ff.DeleteSoon(Path.Combine(_edit.SubsDir, _edit.SubsFile));
             _edit.SubsFile = null;
         }
 
